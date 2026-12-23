@@ -1,0 +1,25 @@
+{
+  "description": "Golden figures for the October 2026 Kinesis audit ledgers, exactly as returned by official Horizon and independently reconstructed from raw operations.",
+  "sources": {
+    "auditThread": "https://forum.kinesis.money/t/2026-kinesis-successfully-passes-october-2026-audit/7126",
+    "guide": "https://forum.kinesis.money/t/how-you-can-validate-circulation-from-the-kinesis-blockchains/2079/2",
+    "kauLedgerEndpoint": "https://kau-mainnet.kinesisgroup.io/coin_in_circulation/ledger/46115280",
+    "kagLedgerEndpoint": "https://kag-mainnet.kinesisgroup.io/coin_in_circulation/ledger/46138190"
+  },
+  "KAU": {
+    "label": "October 2026 KAU audit",
+    "ledger": 46115280,
+    "timestamp": "2026-10-23T02:57:41Z",
+    "minted": "134016199.8726000",
+    "redeemed": "131277569.7802000",
+    "circulation": "2738630.0924000"
+  },
+  "KAG": {
+    "label": "October 2026 KAG audit",
+    "ledger": 46138190,
+    "timestamp": "2026-10-22T02:51:26Z",
+    "minted": "10708075.6627000",
+    "redeemed": "7035935.2151000",
+    "circulation": "3672140.4476000"
+  }
+}

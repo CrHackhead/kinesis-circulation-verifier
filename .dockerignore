@@ -1,0 +1,12 @@
+node_modules
+dist
+.work
+.session-export-*
+artifacts
+handoff
+coverage
+.git
+.gitignore
+*.log
+*.zip
+docs

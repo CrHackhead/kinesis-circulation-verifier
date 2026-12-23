@@ -1,0 +1,41 @@
+{
+  "name": "kinesis-circulation-verifier",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A read-only, independent verification page and CLI for KAU and KAG circulation on Kinesis.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "vite --mode demo",
+    "build": "tsc --noEmit && vite build",
+    "build:demo": "tsc --noEmit && vite build --mode demo",
+    "preview": "node server/serve.mjs",
+    "demo": "npm run build:demo && node server/serve.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "verify": "tsx scripts/recompute.ts",
+    "accounts": "tsx scripts/derive-accounts.ts"
+  },
+  "dependencies": {
+    "bulma": "1.0.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "tsx": "4.23.16",
+    "typescript": "5.9.3",
+    "vite": "8.4.5",
+    "vitest": "5.1.2"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
+}

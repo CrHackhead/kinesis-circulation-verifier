@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-23T12:01:59.724Z",
+  "generator": "kinesis-circulation-verifier/0.1.0",
+  "metals": {
+    "KAU": {
+      "file": "kau.json",
+      "snapshots": [
+        {
+          "id": "audit-2026-10",
+          "label": "October 2026 audit",
+          "ledger": 46115280
+        },
+        {
+          "id": "latest",
+          "label": "Latest verified",
+          "ledger": 46881340
+        }
+      ]
+    },
+    "KAG": {
+      "file": "kag.json",
+      "snapshots": [
+        {
+          "id": "audit-2026-10",
+          "label": "October 2026 audit",
+          "ledger": 46138190
+        },
+        {
+          "id": "latest",
+          "label": "Latest verified",
+          "ledger": 47118620
+        }
+      ]
+    }
+  }
+}

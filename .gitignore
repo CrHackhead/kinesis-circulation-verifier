@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.work/
+*.log
+.vite/
+coverage/
+.DS_Store
+*.local
+.env.local
+.session-export-*/
+artifacts/events-*.csv
+handoff/
+*.zip
