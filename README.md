@@ -8,6 +8,36 @@ It does **not** invent a new supply number. The Explorer already shows current m
 
 ![Circulation Verifier desktop audit view](docs/screenshots/desktop-audit.png)
 
+## New in 0.4 — Payment Trace, tax-year receipts, backing watchdog, static trust build
+
+![Payment Trace](docs/screenshots/payment-trace.png)
+
+Four follow-on items from the “next high ROI” list are implemented (item 4, public alert channels, is deliberately not included):
+
+- **Payment Trace** (`/payment-trace.html`, `GET /api/v1/payment-trace/tx/{hash}`, `GET /api/v1/payment-trace/address/{address}`) — paste a transaction hash or public KAU/KAG address to see native metal movements, the public memo (plain text, truncated at 300 chars), each network as found / not-found / error separately, and which operations are qualifying supply mints or redemptions. Ordinary transfers are shown as real movements but never labelled supply events. “View in Supply Signals” links carry `?metal=KAU&kind=mint` (or KAG/redemption), and the Signals page now preselects those filters. No keys, wallet or credentials — public Horizon GETs only. Per-IP rate limit 30/min, short response caching (60 s transaction, 30 s address), secret-shaped inputs refused locally, deep links `?tx=` / `?address=`. See [docs/PAYMENT_TRACE.md](docs/PAYMENT_TRACE.md).
+- **Yield Receipts hardening + tax-year pack** — transient Kinesis failures (network, 429, 5xx) retry with fresh signed requests, up to three attempts (401/403 never retried). `npm run yield:local` builds if needed, binds localhost, disables the chain indexer and archive watchdog by default and opens Yield Receipts. New payouts-by-payout-date tax-year pack, quick full-year/YTD ranges, selected-year CSV and a print/PDF receipt that shows only the tax-year summary in print media. **The live funded-account flow remains unverified without credentials**, and no official machine-readable monthly Kinesis yield-rate feed was found, so expected rates stay manual. See [docs/YIELD_RECEIPTS.md](docs/YIELD_RECEIPTS.md).
+- **Backing watchdog + new audit** — the official archive now lists the **October 2026** audit (inventory 26 Oct 2026; Bureau Veritas ref UKWPM-26-006820; lettered 7 Dec 2026), so it was transcribed, hashed and added. Audits appear roughly every six months and letters lag their inventory date by about six weeks, so the watchdog checks the official archive **weekly by default** (configurable) and records dated snapshots only when the dated-link fingerprint changes. Independently, each loop tick (default 6 h) records/refreshes today’s coverage observation from the local index with **no external request**; the archive is fetched only when due or with `-- --force-archive`. Alerts cover new/untranscribed links, staleness (>200 days from the inventory date, configurable), coverage below 100% against today’s tokens, and printed-figure disagreements. Audit-date coverage: KAU **100.11%**, KAG **100.14%**; against today’s index: KAU **101.49%**, KAG **100.41%** (net redemptions since the audit ledger). Our replay matches **7 of 8** stated token figures; **October 2026 KAG** is flagged: the letter prints 3,672,140.447 while our replay and official Horizon at ledger 46,138,190 read 3,672,140.4476000 — not adjusted, coverage uses the replay. Reserve bars in this report are 3 × 1 kg gold + 5 silver. Watchdog API and evidence: [docs/BACKING_VERIFY.md](docs/BACKING_VERIFY.md).
+- **Static trust build, badges, permalinks** — `npm run build:static` emits `dist-static/` with backend-free Address Check (Ed25519 signature verified in the browser with WebCrypto; lookups run locally) and Backing Verify (a dated generated snapshot, labelled as such), plus a static hub. `npm run static:preview` serves it. `/embed.js` renders embeddable backing and signed-registry badges with UTC snapshot timestamps into shadow DOM; demo at `/embed-demo.html`. Address Check, Payment Trace and Backing Verify support shareable URL state (`?address=`, `?tx=`, `?audit=…#evidence`). See [docs/STATIC_AND_EMBEDS.md](docs/STATIC_AND_EMBEDS.md).
+- **Screenshots**: [Payment Trace](docs/screenshots/payment-trace.png), [Yield Receipts demo](docs/screenshots/yield-receipts-demo.png), [Backing — Verify](docs/screenshots/backing-verify.png), [embed badges](docs/screenshots/embed-badges.png), [static Address Check](docs/screenshots/static-address-check.png), [tools index](docs/screenshots/tools-index.png).
+- **Tests**: 131 tests in 18 files, all local — no network.
+
+## Earlier in 0.3 — Trust tools: Address Check, Yield Receipts, Backing — Verify
+
+The 0.3 release added **Address Check** (`/address-check.html`), **Yield Receipts** (`/statements.html`) and **Backing — Verify** (`/backing.html`), behind **All tools** (`/tools.html`). Address Check uses the Ed25519-signed community registry (`GET /api/v1/addresses`, `/api/v1/addresses/{address}`) with a zero-dependency Node client in `sdk/`; secrets are refused locally and an unknown address is explicitly not a safety verdict. Yield Receipts is local-first with read-only keys and synthetic demo data. Backing — Verify transcribes official audit letters and Bureau Veritas pages with SHA-256-pinned images. The original 0.3 write-up’s “latest audit = April 2026” and KAU 95.03% against-today figures are superseded by the October 2026 audit added in 0.4. See the dedicated docs linked above.
+
+## New in 0.2 — Supply Signals
+
+![Supply Signals desktop view](docs/screenshots/signals-desktop.png)
+
+The same replay is now also an incremental index and a feed. **Supply Signals** (`/signals.html`) shows live supply, index/verification state and the newest qualifying events, and exposes them through an open read API and signed webhooks.
+
+- **Incremental index** — resumable raw-operation cursor, SQLite transactions per page, verified against official Horizon at all seven decimals. The first pass backfills from genesis; later polls read only what is new and re-verify at the anchor.
+- **Open read API** — `GET /api/v1/supply`, `GET /api/v1/events` (keyset pagination, filters, exact running totals) and `GET /api/v1/supply/daily` (UTC flows plus cumulative supply). CORS-enabled, keyless, `GET /api/v1` lists everything.
+- **Signed webhooks** — admin bearer-token subscriptions with metal / kind / minimum-amount filters, HMAC-SHA256 signatures, exponential-backoff retries, dead-letter status, a delivery log and a one-call test ping.
+- **Read-only UI** — supply cards with verification state, backfill progress, a filterable feed and “load older”, in the same Bulma/navy language. Linked from the All tools page.
+
+Full contract, signature recipes and operational notes: [docs/SIGNAL_API.md](docs/SIGNAL_API.md).
+
 ## Verified result — 23 December 2026
 
 The CLI walked all successful raw operations from the start of each chain up to the official latest-event anchor and applied the published Kinesis rule in integer stroops. Both audit snapshots and both latest snapshots matched official Horizon at seven decimals.
@@ -64,32 +94,59 @@ What this **does not** prove: that non-core addresses are genuinely external, th
 
 ## Quick start
 
-Requires Node.js 22 or newer. The build was verified on Node 24.18.1.
+Requires **Node.js 22.13 or newer** (Node 24.18.1 verified). The Signals index uses Node's built-in `node:sqlite`, so there is no database server to install.
 
 ```powershell
 npm ci
-npm run demo
-# http://127.0.0.1:4173
+npm run signal:seed     # optional fast bootstrap from the committed event exports (one-off, ~30s)
+npm run demo            # builds the UI and starts the verifier + Signals API on http://127.0.0.1:4173
 ```
 
-`npm run demo` builds the demo mode and starts a zero-dependency Node server that serves the static bundle and exposes a **read-only same-origin proxy** to the official Horizon `coin_in_circulation` routes. The proxy is needed only because the official nodes currently allow CORS for `https://explorer.kinesis.money` alone.
+`npm run demo` builds demo mode and starts `server/signal-server.ts`, which serves the static bundle, the **read-only same-origin Horizon proxy** for the verifier, and the Supply Signals API / indexer / webhook worker on one port. The proxy is needed only because the official Horizon nodes currently allow CORS for `https://explorer.kinesis.money` alone. Pages:
+
+- `/` — Circulation Verifier (existing)
+- `/tools.html` — All tools index
+- `/signals.html` — Supply Signals (supply cards, verification state, event feed, API notes)
+- `/payment-trace.html` — Payment Trace (public transaction hash or KAU/KAG address → movements, memo, supply-rule classification)
+- `/address-check.html` — Address Check (signed registry of the eight pinned protocol accounts)
+- `/statements.html` — Yield Receipts (local-first read-only statements, tax-year pack and print receipt; use “View demo data” without keys)
+- `/backing.html` — Backing — Verify (audited metal vs replayed circulation, evidence, watchdog, limitations)
+- `/embed-demo.html` — embeddable backing + signed-registry badges (see `/embed.js`)
+- `/api/v1` — discovery for the read API; `/healthz` — liveness and index state. Endpoints: `/api/v1/addresses`, `/api/v1/addresses/{address}`, `/api/v1/backing`, `/api/v1/backing/watch`, `/api/v1/payment-trace/tx/{hash}`, `/api/v1/payment-trace/address/{address}`, `POST /api/v1/statements/report`.
+
+Just want statements? `npm run yield:local` is a one-command launcher: it builds the UI only if missing, binds `127.0.0.1`, disables the chain indexer and archive watchdog by default, and opens Yield Receipts (use `-- --no-open` or `-- --port 4190` to customise). For a backend-free static copy, run `npm run build:static` then `npm run static:preview` (default `http://127.0.0.1:4174/`). For just the archive watchdog, run `npm run backing:watch` (`-- --json` for the full view).
+
+First start without seeding begins the from-genesis backfill (about 28 minutes for KAU in the 23 Dec run). `npm run signal:seed` imports the committed `artifacts/events-*.csv.gz` in about a minute; the first live poll then verifies it against official Horizon and catches up from the last stored token.
 
 Other commands:
 
 ```powershell
-npm run dev        # Vite dev server with the same read-only proxy
-npm run build      # production build in direct mode, intended for the Explorer origin
-npm run build:demo # production build using /api/horizon/{kau|kag}
-npm run preview    # serve the existing dist/ through server/serve.mjs
+npm run signal          # run the server against existing dist/ (no build)
+npm run signal:seed     # import artifacts/events-*.csv.gz into .signal/signals.db (empty state only)
+npm run signal:sync     # one-shot sync; non-zero exit if any metal ends degraded
+npm run registry:verify # verify the signed address registry against the pinned public key
+npm run registry:build  # re-sign the registry (uses .signal/registry-signing-key.pem)
+npm run registry:lookup -- <address>   # CLI lookup against the signed registry
+npm run backing:verify  # re-hash the audit page images and replay circulation at the cited ledgers (non-zero on any flagged mismatch)
+npm run backing:watch   # scheduled tick: local daily coverage + archive check only when due (weekly default); -- --force-archive checks now
+npm run yield:local     # localhost-only Yield Receipts launcher (builds if needed, opens the page)
+npm run build:static    # backend-free dist-static/ for Address Check + Backing Verify + embed demo (needs local index)
+npm run static:preview  # tiny static server for dist-static/ on http://127.0.0.1:4174
+npm run dev             # Vite dev server; proxies to an already-running server on :4173
+npm run build           # production build (direct Horizon mode), seven HTML entries
+npm run build:demo      # production build using same-origin proxies
+npm run preview         # original minimal server (server/serve.mjs, verifier only)
 npm run typecheck
 npm test
 ```
 
-`server/serve.mjs` reads `PORT` (default `4173`) and `HOST` (default `127.0.0.1`; use `0.0.0.0` in a container). A minimal [Dockerfile](Dockerfile) is included for a public demo host:
+`server/serve.mjs` is still the minimal verifier-only preview server (`PORT` default `4173`, `HOST` default `127.0.0.1`). The full server enables webhook administration only when `SIGNAL_ADMIN_TOKEN` is set; the signed address registry is loaded from `registry/` at startup and fails closed (503 on lookup) if it does not verify. On a public deployment set `SIGNAL_DISABLE_STATEMENTS=1`: the statements endpoint is a key-signing route intended for local, first-party use. The full server also runs the audit watchdog: it checks the official archive only when due — **weekly by default** (`BACKING_WATCH_INTERVAL_MS=604800000`; audits are roughly six-monthly, and the archive page measured at ~128 KB compressed offers no ETag/Last-Modified for cheaper conditional checks) — while every loop tick (`BACKING_WATCH_TICK_MS`, default 6 h) records today’s coverage observation from the **local index** with no external request. State is `.signal/backing-watch.json`; tune with those two variables plus `BACKING_WATCH_STALE_DAYS` (default 200), `BACKING_WATCH_COVERAGE_FLOOR` (default 100%), or disable the loop with `BACKING_WATCH_DISABLED=1`. `npm run backing:watch` follows the same due logic; add `-- --force-archive` for an immediate archive check. Payment Trace uses public Horizon only and adds a per-IP limit of 30 lookups/minute plus 60 s/30 s caches. See [docs/SIGNAL_API.md](docs/SIGNAL_API.md) for every environment variable.
+
+Docker (multi-stage: builds the UI and a single-file server bundle, runs as non-root, stores SQLite in the `/data` volume):
 
 ```sh
-docker build -t kinesis-circulation-verifier .
-docker run --rm -p 4173:4173 kinesis-circulation-verifier
+docker build -t kinesis-signals .
+docker run --rm -p 4173:4173 -e SIGNAL_ADMIN_TOKEN=change-me -v signals-data:/data kinesis-signals
 ```
 
 ## Reproduce from raw operations
@@ -135,8 +192,37 @@ src/hooks/                   fetch state; stale data/errors never become zero
 src/components/              SummaryPanel, EventsPanel, HistoryPanel, MethodPanel, Icons
 src/App.tsx, src/styles.css  page composition and restrained Bulma 1.0.4 additions
 scripts/recompute.ts         independent CLI / scheduled-job entry point
-server/serve.mjs             static preview + allow-listed read-only Horizon proxy
-tests/                       domain, parser, comparison, SSR state and golden audit tests
+server/serve.mjs             minimal verifier-only preview + allow-listed read-only Horizon proxy
+server/signal-server.ts      full server: UI, Horizon proxy, Signals API, indexer + delivery loops, registry + trust-tools routes
+server/signal/               SQLite schema, incremental indexer, read queries, webhooks, HTTP API
+src/signals/                 Supply Signals page, shared wire types, display helpers
+server/registry.ts           Ed25519 verification of the signed address registry, lookup responses
+src/registry/                registry schema, canonical JSON, pinned-account validation
+server/backing.ts            audit-vs-replay report builder and evidence SHA-256 check
+server/backing-watch.ts      archive parser, weekly-by-default archive gating, independent local coverage observations, snapshots, alerts/view
+server/payment-trace.ts      public Horizon transaction/address explainer: classification, memo sanitiser, caches, rate limiter
+server/statements/           signed read-only Kinesis client (bounded retries), BigInt report builder, tax pack, demo data, service
+src/backing/                 curated audit transcription (four audits; metadata, quotes, page hashes, URLs) + types
+src/payment-trace/           Payment Trace wire types and page UI
+src/statements/              Yield Receipts wire types
+src/address-check/, src/backing/, src/statements/   page UIs (built on src/tools/ToolShell)
+src/tools/                   shared tool shell + CSS, /tools.html index
+src/registry/browser.ts      WebCrypto Ed25519 registry verification + lookup for the static Address Check build
+public/embed.js, embed-demo.html   embeddable backing / signed-registry badges (shadow DOM)
+scripts/backing-watch.ts     watchdog CLI: local coverage + due-gated archive check, --force-archive (npm run backing:watch)
+scripts/build-static.ts      builds dist-static/ with generated data snapshots + in-browser registry verification
+scripts/serve-static.mjs     tiny preview server for dist-static/ (npm run static:preview)
+scripts/launch-yield.ts      localhost-only one-command Yield Receipts launcher (npm run yield:local)
+registry/                    public Ed25519 key and signed registry document (private key stays in .signal/)
+sdk/kinesis-address-registry.mjs   zero-dependency registry verifier + lookup client
+scripts/registry-tool.ts     keygen / build / verify / lookup for the address registry
+scripts/backing-verify.ts    evidence-hash + replay CLI behind npm run backing:verify
+public/audit/                vendored audit page images (page 1 and page 5 of four audits, including October 2026)
+scripts/seed-signal.ts       fast local bootstrap from the committed event exports
+scripts/sync-signal.ts       one-shot sync CLI for cron / manual verification
+docs/SIGNAL_API.md           API + webhook contract, signature recipes, operations
+docs/ADDRESS_CHECK.md, docs/YIELD_RECEIPTS.md, docs/BACKING_VERIFY.md, docs/PAYMENT_TRACE.md, docs/STATIC_AND_EMBEDS.md   scope, method, caveats
+tests/                       domain, parser, comparison, SSR state, Signals API/index/dispatch, trust tools and golden audit tests
 fixtures/audit-2026-10.json  golden audit inputs/expected values
 public/evidence/             generated UI proof bundle (manifest + KAU + KAG)
 artifacts/                   recompute reports and full qualifying-event exports
@@ -147,7 +233,7 @@ More detail for the team is in [docs/PROPOSAL.md](docs/PROPOSAL.md). The short v
 
 - **Preferred integration:** take the `src/domain` + `src/data` core and the page/components, add a top-level route inside the current Vite/React/Bulma Explorer, wrap it with the existing header/navigation, and build in **direct** mode. No new backend is needed for the snapshot, history, precision or method views. CORS already allows the Explorer origin.
 - **Independent event trail:** the community build uses the CLI and compact proof bundle. A Kinesis-hosted version could expose the event rollup already ingested by Horizon, or schedule the same reproducer and publish its small proof JSON. Never compute circulation in JavaScript `Number`.
-- **Community preview:** this repository runs as a static bundle plus tiny read-only Node proxy. No wallet, cookies, analytics, credentials or writes. The proxy allows only `GET/HEAD` on the two circulation paths and only forwards the `from` query parameter.
+- **Community preview:** the verifier is a static bundle plus a tiny read-only Node proxy. Supply Signals adds a public read API and token-protected webhook subscriptions on the same server. No wallet, cookies, analytics, Kinesis credentials or writes to Kinesis; the Horizon proxy allows only `GET/HEAD` on the two circulation paths and only forwards the `from` query parameter.
 
 ## Tests and checks
 
@@ -158,7 +244,7 @@ npm run build
 npm run build:demo
 ```
 
-The suite currently has **62 tests in 8 files**, all passing; `npm audit` reports **0 vulnerabilities**:
+The suite currently has **131 tests in 18 files**, all passing; `npm audit` reports **0 vulnerabilities**:
 
 - exact parsing/formatting and ledger validation;
 - account derivation vs pinned addresses, StrKey CRC/base32 encoding, and invalid-input guards;
@@ -167,16 +253,35 @@ The suite currently has **62 tests in 8 files**, all passing; `npm audit` report
 - Horizon payload validation, empty-vs-zero handling, direct vs proxy URL construction, retry and pagination-origin checks;
 - match and deliberately altered-proof mismatch comparisons;
 - SSR-rendered matched, mismatch, arithmetic-error, official-only and between-events states;
-- golden checks against the generated KAU/KAG evidence for both audit ledgers, exact event counts and matching latest proofs.
+- golden checks against the generated KAU/KAG evidence for both audit ledgers, exact event counts and matching latest proofs;
+- Supply Signals (fake Horizon, no network): multi-page KAU+KAG backfill, incremental resume from the stored operation cursor, interruption mid-backfill without double counting, mismatch → `degraded` → recovery without re-reading history, and a failed poll leaving the prior verification visible as stale;
+- Supply Signals HTTP API against a live local server: discovery, CORS/preflight/HEAD, supply/health, chronological cross-metal ordering with opaque-cursor keyset paging in both directions plus filters, strict validation errors, UTC daily flows with carry-forward through gap days and bounded ranges, bearer-token admin protection, secret shown once, subscription/delete/delivery endpoints;
+- database schema v2 creation and an in-place v1 → v2 migration that backfills chronological keys without losing events;
+- Supply Signals webhooks against a real local receiver: HMAC signature verification, only-future-event delivery, filters, idempotent enqueue, retry backoff with stable delivery id/payload, success after retries, dead-letter status with last error/status, signed `webhook.test`, and private-destination rejection unless explicitly allowed;
+- display helpers for UTC timestamps, signed/abbreviated amounts, counterparty labels and index progress;
+- **Address Check**: StrKey shape/checksum classification, deterministic eight-entry payload, Ed25519 sign/verify and tamper/wrong-key/re-keyed-non-pinned-entry rejection, committed registry vs pinned public key, known/unknown/malformed/secret-shaped lookups (no echo, no request for `S…`), SDK verification, the WebCrypto browser verification path used by the static build, and live API CORS/400/503 cases;
+- **Backing — Verify and watchdog**: precision-aware stated-vs-replay agreement (including the October 2026 KAG mismatch), exact coverage/headroom, eight evidence SHA-256 checks, synthetic index at every cited ledger and today, mismatch detection, refusal when the index cannot reach a ledger, public API; archive parser, baseline/unchanged/changed snapshot lifecycle, fetch-failure retention, coverage history, staleness/coverage-floor/untranscribed/mismatch alerts, threshold env parsing, **weekly-by-default archive gating with local coverage recorded on non-due ticks, force-archive bypass and due-date reporting**, and the CORS-enabled `/api/v1/backing/watch` route;
+- **Yield Receipts**: HMAC signing vector and query-in-path signature, OHLC parsing, wrapper/capitalized-field normalization, balance carry-forward and missing-opening refusal, monthly average/payout attribution/implied yield, the 11-month demo, tax-year pack grouping by payout date with complete/partial-year flags, transient retry behaviour (503 retried, 401 never retried), the live service path with injected fixtures (three signed GETs, no keys in URLs or report, 401 mapping), input validation, and the same-origin demo POST route with no CORS;
+- **Payment Trace**: live-network fixtures for transaction and address lookups: native movement direction, qualifying mint/redemption classification, non-qualifying transfers not counted, failed/non-native operation handling, memo sanitisation and truncation, cursor paging, validation (bad hash, bad address, secret-shaped input never echoed/transmitted), both-networks-fail mapping, one-network partial results, caching, CORS/HEAD/OPTIONS, per-IP 429 rate limit with `Retry-After`, and discovery.
+
+A live run against the real official Horizon nodes verified both seeded metals at seven decimals (KAU ledger 46,881,340 · 2,701,485.8154000; KAG ledger 47,118,620 · 3,662,175.0396000), and a live local webhook test delivery returned HTTP 200 with a matching HMAC-SHA256 signature. The Signals UI passed a real-browser CDP smoke at desktop and a true 390 px viewport (cards, filters, pagination, API panel, zero page overflow, zero console errors) with screenshots at both widths.
 
 The run also passed a **28-check headless-Edge browser smoke** against the local demo (real official Horizon through the allow-listed proxy): initial latest, audit quick action, full precision + URL state, KAU/KAG switching, latest refresh, invalid and valid custom ledger input, between-events labelling, history, method/accounts, state preservation, mobile tab fit and mobile content containment — with zero console/runtime errors. The full qualifying CSVs were separately re-read: **178,677 KAU rows / 10,593 KAG rows**, zero running-total mismatches, final totals equal to the latest proofs. Details and hashes are in [docs/VERIFICATION.md](docs/VERIFICATION.md).
+
+The v0.4 toolset passed a **61-check real-browser smoke** (headless Edge + CDP) split between the live local server and the static build on a server with no API. Covered: the six-card tools hub; Payment Trace against real public Horizon (latest mint transaction found on KAG with a qualifying event and memo; KAU Hot Wallet address activity with Received/Sent directions; secret-shaped input refused locally with no request); Supply Signals URL-preselected filters (`?metal=KAG&kind=mint`); Yield Receipts demo with tax-year pack, payout rows, quick range, print-media receipt containing only the tax-year summary, and no overflow at 390 px; Backing — Verify with the October 2026 audit (100.11% / 100.14% at the audit ledger, 101.49% / 100.41% against today), eight history rows (seven agree, October 2026 KAG flagged with its −0.0006 delta), the top warning, watchdog mismatch alert, two trend charts, snapshot history, the page images of the latest evidence loading, and `?audit=2026-10#evidence` opening the right panel; embed badges rendering in shadow DOM with timestamps, correct negative signs for the net redemptions, and the registry badge verifying its Ed25519 signature in the browser with WebCrypto; static Address Check verifying the signed registry entirely in-browser (known and unknown lookups, permalink, secret refusal, no `/api/` requests); static Backing Verify rendering the labelled dated snapshot with no watchdog API and correct mismatch; static tools hub and static embed badges. All new live/static pages had zero page overflow at a true 390 px viewport and zero console errors. Existing Circulation Verifier and Supply Signals browser smokes still pass. The unit/API suite (131 tests) uses fixtures and does not call the network; the browser smoke necessarily reads the real public Horizon and audit archive.
 
 ## Known boundaries / next steps
 
 - This is a **prototype**, not a live Kinesis deployment. Nothing has been posted to the forum or sent to Kinesis; [docs/PROPOSAL.md](docs/PROPOSAL.md) contains draft text and the proposed integration.
 - Full raw-history recomputation is an offline/scheduled job today. The page displays official arbitrary-ledger snapshots but only claims an independent match for a ledger covered by its proof bundle. Bundled proofs exist for the audit ledgers and the latest anchors above; running the CLI refreshes them.
-- The embedded event window is deliberately recent-only. The complete CSV export is the place for every event. A production Kinesis page should provide a proper paginated event source rather than shipping a large static event file.
+- The embedded event window is deliberately recent-only. The complete CSV export is the place for every event. Supply Signals' `GET /api/v1/events` now provides a paginated event source; the verifier's embedded window deliberately stays small.
+- Supply Signals is a single-process prototype: run one server per state directory, put a rate-limited TLS reverse proxy in front of public deployments, and keep `SIGNAL_ADMIN_TOKEN` and `.signal/` private. Webhook delivery is at-least-once with no automatic dead-letter replay; pagination cursors are opaque and derived from chronological position. A from-genesis backfill takes about as long as the verifier's raw scan; the seed import is the fast path locally. See [docs/SIGNAL_API.md](docs/SIGNAL_API.md#6-operations-security-and-limits).
 - The independent replay checks the published accounting identity. It is not a substitute for the Bureau Veritas audit or physical bullion verification.
+- **Address Check** is a community-signed registry (key `registry-key-9eb07870557024e5`), not a Kinesis-endorsed list, and covers only the eight pinned protocol accounts. Other legitimate Kinesis/operational addresses are absent; “not in registry” is not a safety verdict, and a protocol-account hit is not a deposit address. Rotating the Ed25519 key invalidates consumers’ pinned key; see [docs/ADDRESS_CHECK.md](docs/ADDRESS_CHECK.md). The private signing key lives only in the gitignored `.signal/` folder and is not part of the delivery. The static build ships the public key together with the signed snapshot and verifies it in the browser with WebCrypto; pin the repository fingerprint out of band for a stronger anchor than the static host.
+- **Yield Receipts live account flow was not tested against a funded Kinesis account** (no credentials). Signing, paths and parsing are tested with fixtures and documented field names; the first live run should be compared with the Kinesis app. Yield labels/timing assumptions are stated in the report; the tool cannot verify KYC, blacklist or linked-wallet status, does not fetch expected rates (you may enter a published monthly rate per accrual month) and is not tax advice. The key-signing endpoint is same-origin only and should be disabled (`SIGNAL_DISABLE_STATEMENTS=1`) on public deployments; keys are never stored or logged. Transient Kinesis/network failures (429, 5xx, timeouts) retry up to three signed attempts; 401/403 never retry. The tax-year pack is grouped by payout date (UTC), with a complete-year flag only when the selected statement range covers the whole calendar year — it is a statement summary, not tax advice or cost-basis accounting. No official machine-readable monthly Kinesis yield-rate feed was found, so expected rates remain manual and are never guessed. The one-command `npm run yield:local` launcher binds localhost and disables the chain indexer/archive watchdog by default. See [docs/YIELD_RECEIPTS.md](docs/YIELD_RECEIPTS.md).
+- **Backing — Verify** transcribes figures from official report page images (hashes pinned) and covers the archive through the **October 2026** audit, as checked on 2026-12-24. It compares point-in-time audited metal with on-chain tokens; “against today” is not a new audit. Seven of eight stated token figures agree; **October 2026 KAG** is flagged because Kinesis prints `3,672,140.447` while our replay and official Horizon at ledger 46,138,190 read `3,672,140.4476000` (difference −0.0006 KAG, 0.00000002% of the KAG figure). We did not alter the printed figure or loosen the comparison; `npm run backing:verify` exits non-zero by design until Kinesis corrects or explains it. Coverage uses the replay. The latest report states **3 × 1 kg** gold reserve bars + 5 silver bars. The watchdog detects archive changes and thresholds but never OCRs or transcribes new reports; a new archive link requires human verification. See [docs/BACKING_VERIFY.md](docs/BACKING_VERIFY.md).
+- **Payment Trace** shows public on-chain data only. A native transfer is not necessarily a qualifying supply event, and neither is confirmation that Kinesis credited a customer account, processed a withdrawal or accepted a memo. Address results are the latest page(s) of public operations, not a balance or complete statement; transactions inspect at most 3 × 200 operations; memos are truncated at 300 characters and rendered as text. It is rate-limited per client address (in-memory, single process) behind a reverse proxy and should not be used as a substitute for Kinesis support. See [docs/PAYMENT_TRACE.md](docs/PAYMENT_TRACE.md).
+- **Static trust build and badges** are only Address Check + Backing Verify + embed demo. Address Check's in-browser verification trusts the public key shipped in the same static snapshot unless you pin the fingerprint (from the repository) out of band. Backing Verify's static figures are a dated build-time snapshot, not a live re-replay; re-run `npm run build:static` and redeploy to refresh. Embed badges show snapshot timestamps; they are not live audits or payment approvals, and the registry badge's in-browser verification has the same host trust caveat. See [docs/STATIC_AND_EMBEDS.md](docs/STATIC_AND_EMBEDS.md).
 - Browser favicon and wordmark are original neutral assets, not Kinesis logos. Kinesis can swap in its own existing header assets when integrating.
 
 ## License

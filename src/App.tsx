@@ -339,6 +339,11 @@ export default function App() {
               <IconShield size={14} />
               Read-only
             </span>
+            <a className="signals-link" href="/tools.html">
+              <span className="signals-link-long">All tools</span>
+              <span className="signals-link-short">Tools</span>
+              <span aria-hidden="true">→</span>
+            </a>
           </div>
         </div>
       </header>
