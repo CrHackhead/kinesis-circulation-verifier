@@ -579,6 +579,40 @@ export default function BackingApp() {
         METALS.filter((metal) => report.results[metal].statedPrecision === 'truncated').map((metal) => ({ report, metal, result: report.results[metal] })),
       )
     : [];
+  const totalFigures = data ? data.reports.length * 2 : 0;
+  const snapshotMs = data ? Date.parse(data.generatedAt) : Number.NaN;
+  const snapshotAgeDays = Number.isFinite(snapshotMs) ? Math.max(0, Math.floor((Date.now() - snapshotMs) / 86_400_000)) : null;
+  const snapshotAgeText = snapshotAgeDays === null ? '' : snapshotAgeDays === 0 ? 'today' : `${snapshotAgeDays} day${snapshotAgeDays === 1 ? '' : 's'} ago`;
+
+  const topWarnings = watch ? watch.alerts.filter((alert) => alert.severity !== 'info').length : 0;
+  const topNotes = watch ? watch.alerts.length - topWarnings : 0;
+  let watchHeadline = 'Loading…';
+  let watchDetail = 'Live archive watchdog';
+  if (watchError) {
+    watchHeadline = 'Unavailable';
+    watchDetail = 'The watchdog API could not be loaded';
+  } else if (watch) {
+    if (!watch.state || !watch.state.lastAttemptAt) {
+      watchHeadline = 'Not run yet';
+      watchDetail = 'No archive baseline has been recorded';
+    } else if (watch.state.lastError) {
+      watchHeadline = 'Last archive check failed';
+      watchDetail = `Previous snapshot retained · next attempt ${watch.nextArchiveCheckAt?.slice(0, 10) ?? 'when due'}`;
+    } else {
+      const checked = watch.state.lastSuccessAt?.slice(0, 10) ?? 'never';
+      const next = watch.nextArchiveCheckAt?.slice(0, 10) ?? 'when due';
+      if (topWarnings > 0) {
+        watchHeadline = `${topWarnings} warning${topWarnings === 1 ? '' : 's'}`;
+        watchDetail = `Checked ${checked} · ${topNotes} informational note${topNotes === 1 ? '' : 's'}`;
+      } else if (topNotes > 0) {
+        watchHeadline = `No warnings · ${topNotes} note${topNotes === 1 ? '' : 's'}`;
+        watchDetail = `Checked ${checked} · next archive check ${next}`;
+      } else {
+        watchHeadline = watch.archiveDue ? 'Archive check due' : 'No warnings';
+        watchDetail = `Checked ${checked} · next archive check ${next}`;
+      }
+    }
+  }
 
   async function copyLink(): Promise<void> {
     try {
@@ -600,9 +634,10 @@ export default function BackingApp() {
     >
       {STATIC_MODE ? (
         <p className="trust-notice is-warning" role="note">
-          <strong>Static snapshot.</strong> These figures were generated on {data?.generatedAt?.slice(0, 10) ?? 'an earlier run'} from this project’s on-chain index.
-          This page did not re-run the replay in your browser; run <code>npm run backing:verify</code> or use the live API to re-verify. The archive watchdog
-          is not included in this static copy.
+          <strong>Static snapshot.</strong> These figures were generated on {data?.generatedAt?.slice(0, 10) ?? 'an earlier run'} from this project’s on-chain index
+          {snapshotAgeText ? ` (${snapshotAgeText})` : ''}. This page did not re-run the replay in your browser; run <code>npm run backing:verify</code> or use the live API to re-verify.
+          The archive watchdog is not included in this static copy.
+          {snapshotAgeDays !== null && snapshotAgeDays > 7 ? ' This snapshot is over a week old; rebuild it before relying on it.' : ''}
         </p>
       ) : null}
 
@@ -631,6 +666,33 @@ export default function BackingApp() {
               {copied ? 'Link copied' : 'Copy page link'}
             </button>
           </nav>
+
+          <div className="backing-glance" role="group" aria-label="Backing summary">
+            <div className="backing-glance-item">
+              <span className="backing-glance-label">Printed token figures</span>
+              <strong>{mismatches.length === 0 ? `All ${totalFigures} agree` : `${totalFigures - mismatches.length} of ${totalFigures} agree`}</strong>
+              <span>
+                {precisionNotes.length > 0 ? `${precisionNotes.length} precision note${precisionNotes.length === 1 ? '' : 's'} · counted as agreement` : 'At the precision Kinesis printed'}
+              </span>
+            </div>
+            <div className="backing-glance-item">
+              <span className="backing-glance-label">{latest.label} audit ledger</span>
+              <strong>{METALS.map((metal) => `${metal} ${pct(latest.results[metal].coveragePct)}`).join(' · ')}</strong>
+              <span>Audited fine metal ÷ replayed tokens · inventory {latest.inventoryDate}</span>
+            </div>
+            <div className="backing-glance-item">
+              <span className="backing-glance-label">Against today’s circulation</span>
+              <strong>{METALS.map((metal) => `${metal} ${pct(latestMeta.againstToday[metal].coveragePct)}`).join(' · ')}</strong>
+              <span>Audit-date metal ÷ current tokens · not a new audit</span>
+            </div>
+            {!STATIC_MODE ? (
+              <div className="backing-glance-item">
+                <span className="backing-glance-label">Archive watchdog</span>
+                <strong>{watchHeadline}</strong>
+                <span>{watchDetail}</span>
+              </div>
+            ) : null}
+          </div>
 
           {mismatches.length > 0 ? (
             <p className="trust-notice is-warning" role="status">

@@ -21,6 +21,7 @@ import {
   percentOf,
 } from '../server/statements/compute';
 import { buildDemoStatements } from '../server/statements/demo';
+import { isLoopbackBindHost, statementsEnabledForHost } from '../server/statements/policy';
 import { buildStatementReport } from '../server/statements/service';
 import { startSignalApi } from './api-test-server';
 
@@ -416,5 +417,22 @@ describe('Statements service and HTTP route', () => {
     }) as typeof fetch;
     await expect(kinesisGet({ publicKey: 'pk', privateKey: 'sk', path: '/v1/exchange/holdings' }, { fetchImpl: alwaysBusy, retryDelayMs: 0, maxAttempts: 3 })).rejects.toMatchObject({ status: 503 });
     expect(exhaustedCalls).toBe(3);
+  });
+
+  it('enables Yield Receipts by default only on loopback binds; non-loopback requires explicit opt-in and disable always wins', () => {
+    expect(statementsEnabledForHost({}, '127.0.0.1')).toBe(true);
+    expect(statementsEnabledForHost({}, 'localhost')).toBe(true);
+    expect(statementsEnabledForHost({}, '::1')).toBe(true);
+    expect(statementsEnabledForHost({}, '[::1]')).toBe(true);
+    expect(isLoopbackBindHost(' 127.0.0.1 ')).toBe(true);
+
+    expect(statementsEnabledForHost({}, '0.0.0.0')).toBe(false);
+    expect(statementsEnabledForHost({}, '10.0.0.5')).toBe(false);
+    expect(statementsEnabledForHost({ SIGNAL_ENABLE_STATEMENTS: '1' }, '0.0.0.0')).toBe(true);
+    expect(statementsEnabledForHost({ SIGNAL_ENABLE_STATEMENTS: 'true' }, '0.0.0.0')).toBe(false);
+    expect(statementsEnabledForHost({ SIGNAL_ENABLE_STATEMENTS: '1' }, '::')).toBe(true);
+
+    expect(statementsEnabledForHost({ SIGNAL_DISABLE_STATEMENTS: '1' }, '127.0.0.1')).toBe(false);
+    expect(statementsEnabledForHost({ SIGNAL_DISABLE_STATEMENTS: '1', SIGNAL_ENABLE_STATEMENTS: '1' }, '0.0.0.0')).toBe(false);
   });
 });

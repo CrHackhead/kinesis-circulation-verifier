@@ -37,3 +37,15 @@ jobs:
 
       - name: Build community demo with read-only proxy mode
         run: npm run build:demo
+
+      - name: Verify signed address registry
+        run: npm run registry:verify
+
+      - name: Seed local index from committed event exports
+        run: npm run signal:seed
+
+      - name: Verify audit evidence hashes and stated token figures
+        run: npm run backing:verify
+
+      - name: Build static trust site from the seeded index
+        run: npm run build:static

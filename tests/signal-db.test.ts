@@ -1,12 +1,17 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
-import { openSignalDb } from '../server/signal/db';
+import { SERVICE_VERSION, openSignalDb } from '../server/signal/db';
 import { chainKeyOf } from '../src/signals/ordering';
 
 describe('Supply Signals database schema', () => {
+  it('keeps the service version aligned with package.json', () => {
+    const packageJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version?: string };
+    expect(SERVICE_VERSION).toBe(packageJson.version);
+  });
+
   it('creates a fresh schema v2 database with the chronological key column', () => {
     const db = openSignalDb(':memory:');
     const version = db.prepare('PRAGMA user_version').get() as { user_version?: number };
