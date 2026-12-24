@@ -13,6 +13,7 @@
  *   SIGNAL_POLL_MS                   Horizon poll interval (default 30000)
  *   SIGNAL_DISABLE_INDEXER=1         serve the API without polling Horizon
  *   SIGNAL_ALLOW_PRIVATE_WEBHOOKS=1  allow localhost/LAN webhook receivers
+ *   SIGNAL_DISABLE_STATEMENTS=1      disable the local-first Yield Receipts key-signing route
  */
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
@@ -24,6 +25,7 @@ import { SERVICE_VERSION, openSignalDb, type SignalDb } from './signal/db';
 import { handleSignalApi, type SignalApiConfig } from './signal/api';
 import { syncAll } from './signal/indexer';
 import { dispatchDueDeliveries, enqueueDeliveries } from './signal/webhooks';
+import { loadRegistry, type LoadedRegistry } from './registry';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
@@ -40,6 +42,7 @@ const ADMIN_TOKEN = process.env.SIGNAL_ADMIN_TOKEN || undefined;
 const POLL_MS = Math.max(1_000, Number(process.env.SIGNAL_POLL_MS || 30_000) || 30_000);
 const DISABLE_INDEXER = process.env.SIGNAL_DISABLE_INDEXER === '1';
 const ALLOW_PRIVATE_WEBHOOKS = process.env.SIGNAL_ALLOW_PRIVATE_WEBHOOKS === '1';
+const STATEMENTS_ENABLED = process.env.SIGNAL_DISABLE_STATEMENTS !== '1';
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -207,11 +210,24 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
 }
 
 const db: SignalDb = openSignalDb(DATA_FILE);
+
+let registry: LoadedRegistry | undefined;
+try {
+  registry = loadRegistry(
+    path.join(ROOT, 'registry', 'kinesis-addresses.signed.json'),
+    path.join(ROOT, 'registry', 'registry-public-key.pem'),
+  );
+} catch (error) {
+  console.error(`[registry] Address registry is unavailable: ${error instanceof Error ? error.message : String(error)}`);
+}
+
 const apiConfig: SignalApiConfig = {
   db,
   adminToken: ADMIN_TOKEN,
   allowPrivateWebhooks: ALLOW_PRIVATE_WEBHOOKS,
   now: () => new Date(),
+  registry,
+  enableStatements: STATEMENTS_ENABLED,
 };
 
 const server = http.createServer((req, res) => {
@@ -290,7 +306,9 @@ server.listen(PORT, HOST, () => {
   console.log(`  API:        http://${shownHost}:${PORT}/api/v1   · discovery + endpoint list`);
   console.log(`  Health:     http://${shownHost}:${PORT}/healthz`);
   console.log(`  Data file:  ${DATA_FILE}`);
+  console.log(`  Tools:      /tools.html · /address-check.html · /statements.html · /backing.html`);
   console.log(`  Version ${SERVICE_VERSION} · poll ${POLL_MS} ms · webhook admin ${ADMIN_TOKEN ? 'enabled (bearer token)' : 'disabled (set SIGNAL_ADMIN_TOKEN)'}`);
+  console.log(`  Registry:   ${registry ? `verified (${registry.keyId}, ${registry.payload.entries.length} entries)` : 'NOT loaded'} · Yield Receipts ${STATEMENTS_ENABLED ? 'enabled (local-first key signing)' : 'disabled'}`);
   if (ALLOW_PRIVATE_WEBHOOKS) console.log('  Private/local webhook destinations are ALLOWED (prototype setting).');
 });
 

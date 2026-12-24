@@ -20,6 +20,10 @@ export default defineConfig(({ mode }) => ({
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
         signals: fileURLToPath(new URL('./signals.html', import.meta.url)),
+        tools: fileURLToPath(new URL('./tools.html', import.meta.url)),
+        addressCheck: fileURLToPath(new URL('./address-check.html', import.meta.url)),
+        statements: fileURLToPath(new URL('./statements.html', import.meta.url)),
+        backing: fileURLToPath(new URL('./backing.html', import.meta.url)),
       },
     },
   },

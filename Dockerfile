@@ -13,6 +13,7 @@ ENV PORT=4173
 ENV SIGNAL_DATA_DIR=/data
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/dist-server ./dist-server
+COPY --from=build /app/registry ./registry
 COPY --from=build /app/package.json ./package.json
 RUN mkdir -p /data && chown node:node /data
 VOLUME ["/data"]

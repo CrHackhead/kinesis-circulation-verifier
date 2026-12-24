@@ -675,7 +675,9 @@ export default function SignalsApp() {
           </p>
           <p>
             Figures are replayed from official Horizon operations and checked against the official circulation snapshot.
-            They are an accounting view, not investment advice.
+            They are an accounting view, not investment advice. More independent tools:{' '}
+            <a href="/tools.html">All tools</a> · <a href="/address-check.html">Address Check</a> ·{' '}
+            <a href="/statements.html">Yield Receipts</a> · <a href="/backing.html">Backing — Verify</a>.
           </p>
         </div>
       </footer>

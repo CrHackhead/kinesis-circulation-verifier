@@ -7,6 +7,9 @@ import { timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { METALS, type Metal } from '../../src/domain/accounts';
 import type { DailyResponse, EventKind, EventsPage } from '../../src/signals/types';
+import { lookupAddress, toRegistryResponse, type LoadedRegistry } from '../registry';
+import { buildBackingResponse } from '../backing';
+import { buildStatementReport } from '../statements/service';
 import { SERVICE_NAME, SERVICE_VERSION, type SignalDb } from './db';
 import { SignalInputError } from './errors';
 import { decodeCursor, getDailyResponse, getSupplyResponse, listDailyDays, queryEvents } from './queries';
@@ -24,11 +27,29 @@ export interface SignalApiConfig {
   adminToken?: string;
   allowPrivateWebhooks?: boolean;
   now?: () => Date;
+  /** Verified community registry of Kinesis core accounts. */
+  registry?: LoadedRegistry;
+  /** Injectable fetch for statements tests; defaults to global fetch. */
+  statementFetch?: typeof fetch;
+  /** Set false (SIGNAL_DISABLE_STATEMENTS=1) on public deployments to refuse key-signing requests. */
+  enableStatements?: boolean;
 }
 
 const MAX_DAY_RANGE = 3661; // ten years including leap days
 const MAX_BODY_BYTES = 16_384;
-const PUBLIC_PATHS = new Set(['/api/v1', '/api/v1/supply', '/api/v1/supply/daily', '/api/v1/events', '/healthz']);
+const PUBLIC_PATHS = new Set([
+  '/api/v1',
+  '/api/v1/supply',
+  '/api/v1/supply/daily',
+  '/api/v1/events',
+  '/api/v1/addresses',
+  '/api/v1/backing',
+  '/healthz',
+]);
+
+function isPublicPath(pathname: string): boolean {
+  return PUBLIC_PATHS.has(pathname) || /^\/api\/v1\/addresses\/[^/]+$/.test(pathname);
+}
 
 function securityHeaders(): Record<string, string> {
   return {
@@ -216,6 +237,10 @@ function discoveryDocument(now: Date): Record<string, unknown> {
       { method: 'POST', path: '/api/v1/webhooks/{id}/test', description: 'Queue a signed webhook.test delivery (admin).' },
       { method: 'DELETE', path: '/api/v1/webhooks/{id}', description: 'Delete a subscription and its deliveries (admin).' },
       { method: 'GET', path: '/healthz', description: 'Liveness and per-metal index state.' },
+      { method: 'GET', path: '/api/v1/addresses', description: 'Signed community registry of the eight Kinesis core protocol accounts, with public key and metadata.' },
+      { method: 'GET', path: '/api/v1/addresses/{address}', description: 'Check a Kinesis G-address against the core-account registry. Absence is reported as not in the registry, not as a safety verdict.' },
+      { method: 'GET', path: '/api/v1/backing', description: 'Audited fine-metal weights versus on-chain KAU/KAG circulation at each inventory ledger, with coverage history and evidence quotes.' },
+      { method: 'POST', path: '/api/v1/statements/report', description: 'Local-first read-only yield receipts: monthly yield vs average balance, eligibility self-check, daily value history (live API keys or demo data). Not CORS-enabled; keys are not stored.' },
     ],
   };
 }
@@ -244,7 +269,7 @@ async function routeRequest(
   method: string,
 ): Promise<void> {
   const pathname = rawPathname.length > 1 && rawPathname.endsWith('/') ? rawPathname.slice(0, -1) : rawPathname;
-  const publicRead = PUBLIC_PATHS.has(pathname);
+  const publicRead = isPublicPath(pathname);
   const head = method === 'HEAD';
   const now = (): Date => (config.now ? config.now() : new Date());
 
@@ -319,6 +344,63 @@ async function routeRequest(
       return;
     }
     sendJson(res, 200, buildDailyResponse(config.db, url), { publicRead, head });
+    return;
+  }
+
+  if (pathname === '/api/v1/addresses') {
+    if (method !== 'GET' && method !== 'HEAD') {
+      emptyHeaders(res, 405, 'GET, HEAD', publicRead, 'method_not_allowed', 'Method not allowed.');
+      return;
+    }
+    if (!config.registry) {
+      sendError(res, 503, 'registry_unavailable', 'The signed address registry is not loaded on this server.', { publicRead });
+      return;
+    }
+    sendJson(res, 200, toRegistryResponse(config.registry), { publicRead, head });
+    return;
+  }
+
+  const addressMatch = /^\/api\/v1\/addresses\/([^/]+)$/.exec(pathname);
+  if (addressMatch) {
+    if (method !== 'GET' && method !== 'HEAD') {
+      emptyHeaders(res, 405, 'GET, HEAD', publicRead, 'method_not_allowed', 'Method not allowed.');
+      return;
+    }
+    if (!config.registry) {
+      sendError(res, 503, 'registry_unavailable', 'The signed address registry is not loaded on this server.', { publicRead });
+      return;
+    }
+    let rawAddress: string;
+    try {
+      rawAddress = decodeURIComponent(addressMatch[1] ?? '');
+    } catch {
+      throw new SignalInputError('Malformed address in path.');
+    }
+    sendJson(res, 200, lookupAddress(config.registry, rawAddress), { publicRead, head });
+    return;
+  }
+
+  if (pathname === '/api/v1/backing') {
+    if (method !== 'GET' && method !== 'HEAD') {
+      emptyHeaders(res, 405, 'GET, HEAD', publicRead, 'method_not_allowed', 'Method not allowed.');
+      return;
+    }
+    sendJson(res, 200, buildBackingResponse(config.db, now()), { publicRead, head });
+    return;
+  }
+
+  if (pathname === '/api/v1/statements/report') {
+    if (config.enableStatements === false) {
+      sendError(res, 503, 'statements_disabled', 'Yield Receipts is disabled on this server (SIGNAL_DISABLE_STATEMENTS=1). The key-signing endpoint is intended for local, first-party use.');
+      return;
+    }
+    if (method !== 'POST') {
+      emptyHeaders(res, 405, 'POST', false, 'method_not_allowed', 'Method not allowed.');
+      return;
+    }
+    const body = await readJsonBody(req);
+    const report = await buildStatementReport(body, { fetchImpl: config.statementFetch, now: config.now });
+    sendJson(res, 200, report);
     return;
   }
 
@@ -404,10 +486,16 @@ export async function handleSignalApi(
       return true;
     }
     const normalized = rawPathname.length > 1 && rawPathname.endsWith('/') ? rawPathname.slice(0, -1) : rawPathname;
-    const publicRead = PUBLIC_PATHS.has(normalized);
+    const publicRead = isPublicPath(normalized);
     if (error instanceof SignalInputError) {
       const code =
-        error.status === 404 ? 'not_found' : error.status === 413 ? 'payload_too_large' : 'invalid_request';
+        error.status === 404
+          ? 'not_found'
+          : error.status === 413
+            ? 'payload_too_large'
+            : error.status >= 500
+              ? 'upstream_error'
+              : 'invalid_request';
       sendError(res, error.status, code, error.message, { publicRead });
     } else {
       console.error('[signal-api] Unhandled error:', error);

@@ -65,6 +65,8 @@ The image builds the UI and a single-file server bundle, runs as the non-root `n
 | `SIGNAL_POLL_MS` | `30000` | Horizon poll interval (minimum 1000). |
 | `SIGNAL_DISABLE_INDEXER=1` | off | Serve the existing index without polling Horizon (delivery retries still run). |
 | `SIGNAL_ALLOW_PRIVATE_WEBHOOKS=1` | off | Allow `localhost`, private and link-local webhook destinations (needed for local receivers/tests). |
+| `SIGNAL_DISABLE_STATEMENTS=1` | off | Disable `POST /api/v1/statements/report` (returns 503 `statements_disabled`). Recommended on public deployments: it is a local-first Kinesis key-signing route. |
+| Registry files (not an env var) | `registry/` | The server loads `registry/kinesis-addresses.signed.json` and `registry/registry-public-key.pem` relative to the app root at startup; if verification fails it logs the error and address routes return 503. |
 
 Run **one server process per data directory**. SQLite WAL is enabled and every page's events + checkpoint share one transaction; a second writer would double-index the same history. `.signal/` and `dist-server/` are gitignored. The state file is about 100 MB after a full KAU+KAG backfill.
 
@@ -221,6 +223,28 @@ Every calendar day between `from` and `to` is present. Quiet days have zero flow
 ```
 
 HTTP 200 while the process and database are healthy; `status` becomes `"degraded"` if any metal is `degraded` or has a non-null last error (including a failed initial backfill).
+
+---
+
+## 3a. Trust-tool endpoints added with the v0.3 tools
+
+All are listed in `GET /api/v1` discovery. They share the error envelope `{ "error": { "code", "message" } }`.
+
+### `GET /api/v1/backing` — public, CORS-enabled
+
+Audited fine metal vs independently replayed on-chain circulation for the three transcribed audits, plus `againstToday` for the latest. Public read-only; no auth. Returns 200 with `BackingResponse` (or an error if the index cannot reach a cited ledger). Detailed schema, provenance and caveats: [BACKING_VERIFY.md](BACKING_VERIFY.md).
+
+### `GET /api/v1/addresses` — public, CORS-enabled
+
+The signed community registry wrapper: `keyId`, `fingerprint`, `publicKeyPem`, `scope`, `disclaimer`, and the signed `document` with eight core-account entries. Returns 503 `registry_unavailable` if the registry was not loaded/verified.
+
+### `GET /api/v1/addresses/{address}` — public, CORS-enabled
+
+Looks up a Kinesis G-address in the verified registry. `200` with `verdict: "known-core-account"` or `"not-in-registry"`; validation failures (invalid public key, secret-seed-shaped input, empty) return 400 without echoing secret-shaped input. Absence is **not** a safety verdict, and known entries carry the “not a personal deposit address” warning. CORS `OPTIONS` is allowed for the static and per-address routes. See [ADDRESS_CHECK.md](ADDRESS_CHECK.md).
+
+### `POST /api/v1/statements/report` — same-origin only, no CORS, no bearer token
+
+The local-first Yield Receipts route. Body is either `{ "demo": true }` (synthetic account; no keys) or `{ "publicKey", "privateKey", "fromDate"?, "toDate"? }`. It uses the keys only to sign three read-only Kinesis account GETs (holdings + KAU/KAG statements), fetches public daily OHLC closes for valuation, and returns the computed report; keys are never stored, logged or returned. Limits: 16 KiB body, 400-day range, `toDate` not in the future. Errors: 400 invalid_request, 413 payload_too_large, 502 upstream_error (Kinesis API failure, keys not echoed), 503 statements_disabled, 405 wrong method. Because it is a key-signing endpoint intended for local use, run it on localhost or a trusted first-party deployment and set `SIGNAL_DISABLE_STATEMENTS=1` on public hosts. Full method, formulas, payload shape and caveats: [YIELD_RECEIPTS.md](YIELD_RECEIPTS.md).
 
 ---
 

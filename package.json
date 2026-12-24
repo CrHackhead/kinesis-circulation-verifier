@@ -1,6 +1,6 @@
 {
   "name": "kinesis-circulation-verifier",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Independent Kinesis circulation verifier and Supply Signals: an incremental mint/redemption index with an open read API and signed webhooks.",
   "type": "module",
@@ -22,7 +22,11 @@
     "accounts": "tsx scripts/derive-accounts.ts",
     "signal": "tsx server/signal-server.ts",
     "signal:seed": "tsx scripts/seed-signal.ts",
-    "signal:sync": "tsx scripts/sync-signal.ts"
+    "signal:sync": "tsx scripts/sync-signal.ts",
+    "registry:verify": "tsx scripts/registry-tool.ts verify",
+    "registry:build": "tsx scripts/registry-tool.ts build",
+    "registry:lookup": "tsx scripts/registry-tool.ts lookup",
+    "backing:verify": "tsx scripts/backing-verify.ts"
   },
   "dependencies": {
     "bulma": "1.0.4",
