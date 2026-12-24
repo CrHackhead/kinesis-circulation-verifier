@@ -36,7 +36,13 @@ export interface SignalApiConfig {
   /** Set false (SIGNAL_DISABLE_STATEMENTS=1) on public deployments to refuse key-signing requests. */
   enableStatements?: boolean;
   /** State file + thresholds for the optional audit-archive watchdog view. */
-  backingWatch?: { stateFile: string; staleAfterDays?: number; coverageFloorPct?: number };
+  backingWatch?: {
+    stateFile: string;
+    staleAfterDays?: number;
+    coverageFloorPct?: number;
+    archiveIntervalMs?: number;
+    tickMs?: number;
+  };
   /** Injectable Payment Trace service (tests pass fixtures + generous limits). */
   paymentTrace?: PaymentTraceService;
 }
@@ -430,6 +436,8 @@ async function routeRequest(
       now: now(),
       staleAfterDays: config.backingWatch.staleAfterDays,
       coverageFloorPct: config.backingWatch.coverageFloorPct,
+      archiveIntervalMs: config.backingWatch.archiveIntervalMs,
+      tickMs: config.backingWatch.tickMs,
     });
     sendJson(res, 200, view, { publicRead, head });
     return;

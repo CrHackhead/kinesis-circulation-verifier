@@ -154,6 +154,9 @@ export interface BackingWatchState {
   consecutiveFailures: number;
   checks: number;
   failures: number;
+  /** Number of daily coverage observations recorded from the local index (independent of archive checks). */
+  coverageUpdates?: number;
+  lastCoverageAt?: string | null;
   archive: { fingerprint: string; entries: BackingArchiveEntry[]; latest: BackingArchiveEntry | null } | null;
   snapshots: BackingArchiveSnapshot[];
   coverageHistory: BackingCoveragePoint[];
@@ -169,7 +172,18 @@ export interface BackingWatchAlert {
 export interface BackingWatchView {
   generatedAt: string;
   archiveUrl: string;
-  thresholds: { staleAfterDays: number; coverageFloorPct: number };
+  thresholds: {
+    staleAfterDays: number;
+    coverageFloorPct: number;
+    /** Archive-list check cadence; coverage observations are recorded on every loop tick and do not fetch the archive. */
+    archiveIntervalMs: number;
+    /** Server loop wake cadence for recording the daily local coverage point (and checking the archive only when due). */
+    tickMs: number;
+  };
+  /** When the archive is next due, based on the last attempt + archiveIntervalMs. Null before the first run. */
+  nextArchiveCheckAt: string | null;
+  /** True when the next watchdog pass would fetch the archive (or when it is already overdue). */
+  archiveDue: boolean;
   state: BackingWatchState | null;
   alerts: BackingWatchAlert[];
   latestTranscribed: { id: string; label: string; inventoryDate: string; auditReferenceDate: string } | null;

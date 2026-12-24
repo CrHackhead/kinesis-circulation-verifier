@@ -4,8 +4,10 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildBackingResponse } from '../server/backing';
 import {
+  DEFAULT_ARCHIVE_INTERVAL_MS,
   DEFAULT_COVERAGE_FLOOR_PCT,
   DEFAULT_STALE_AFTER_DAYS,
+  DEFAULT_TICK_MS,
   archiveFingerprint,
   auditIdFromSlug,
   auditSlugForId,
@@ -79,7 +81,7 @@ describe('Watchdog snapshot lifecycle', () => {
       return new Response(html, { status: 200 });
     }) as typeof fetch;
 
-    const baseline = await runBackingWatchCheck({ stateFile, archiveUrl: ARCHIVE_URL, fetchImpl, db, now: () => now });
+    const baseline = await runBackingWatchCheck({ stateFile, archiveUrl: ARCHIVE_URL, fetchImpl, db, now: () => now, archiveIntervalMs: 0 });
     expect(baseline.ok).toBe(true);
     expect(baseline.archiveChanged).toBe(true);
     expect(baseline.state.snapshots).toHaveLength(1);
@@ -92,7 +94,7 @@ describe('Watchdog snapshot lifecycle', () => {
     expect(baseline.state.coverageHistory[0]).toMatchObject({ date: '2026-12-24', KAU: { coveragePct: '101.4860', tokenChangeSinceAudit: '-37144.2770000' }, KAG: { coveragePct: '100.4112' } });
 
     now = new Date('2026-12-25T12:00:00.000Z');
-    const unchanged = await runBackingWatchCheck({ stateFile, archiveUrl: ARCHIVE_URL, fetchImpl, db, now: () => now });
+    const unchanged = await runBackingWatchCheck({ stateFile, archiveUrl: ARCHIVE_URL, fetchImpl, db, now: () => now, archiveIntervalMs: 0 });
     expect(unchanged.ok).toBe(true);
     expect(unchanged.archiveChanged).toBe(false);
     expect(unchanged.state.snapshots).toHaveLength(1);
@@ -102,7 +104,7 @@ describe('Watchdog snapshot lifecycle', () => {
 
     now = new Date('2026-12-26T12:00:00.000Z');
     html = archiveHtml(['audit-january-2027', ...BASE_SLUGS]);
-    const changed = await runBackingWatchCheck({ stateFile, archiveUrl: ARCHIVE_URL, fetchImpl, db, now: () => now });
+    const changed = await runBackingWatchCheck({ stateFile, archiveUrl: ARCHIVE_URL, fetchImpl, db, now: () => now, archiveIntervalMs: 0 });
     expect(changed.ok).toBe(true);
     expect(changed.archiveChanged).toBe(true);
     expect(changed.state.snapshots).toHaveLength(2);
@@ -114,7 +116,7 @@ describe('Watchdog snapshot lifecycle', () => {
     // A failed fetch keeps the last good archive/snapshots and records the error.
     now = new Date('2026-12-27T12:00:00.000Z');
     const failingFetch = (async () => new Response('upstream down', { status: 503 })) as typeof fetch;
-    const failed = await runBackingWatchCheck({ stateFile, archiveUrl: ARCHIVE_URL, fetchImpl: failingFetch, db, now: () => now });
+    const failed = await runBackingWatchCheck({ stateFile, archiveUrl: ARCHIVE_URL, fetchImpl: failingFetch, db, now: () => now, archiveIntervalMs: 0 });
     expect(failed.ok).toBe(false);
     expect(failed.error).toMatch(/HTTP 503/);
     expect(failed.state.lastError).toMatch(/HTTP 503/);
@@ -140,6 +142,82 @@ describe('Watchdog snapshot lifecycle', () => {
     expect(alertIds).toContain('archive-untranscribed');
     expect(alertIds).toContain('stated-disagreement-2026-10-KAG');
     expect(view.alerts.find((alert) => alert.id === 'archive-untranscribed')?.severity).toBe('warning');
+  });
+  it('checks the archive weekly by default while recording coverage locally on every tick; forceArchive bypasses the interval', async () => {
+    const stateFile = tempStateFile();
+    const db = syntheticBackingDb();
+    const t0 = new Date('2026-12-24T12:00:00.000Z');
+    let clock = t0.getTime();
+    const counter = { calls: 0 };
+    const fetchImpl = fakeArchive(archiveHtml(BASE_SLUGS), counter);
+    expect(DEFAULT_ARCHIVE_INTERVAL_MS).toBe(7 * 24 * 60 * 60 * 1000);
+    expect(DEFAULT_TICK_MS).toBe(6 * 60 * 60 * 1000);
+
+    const first = await runBackingWatchCheck({ stateFile, archiveUrl: ARCHIVE_URL, fetchImpl, db, now: () => new Date(clock) });
+    expect(first).toMatchObject({ ok: true, archiveDue: true, archiveChecked: true, archiveChanged: true, coverageRecorded: true, error: null });
+    expect(counter.calls).toBe(1);
+    expect(first.state).toMatchObject({
+      checks: 1,
+      coverageUpdates: 1,
+      lastAttemptAt: t0.toISOString(),
+      lastCoverageAt: t0.toISOString(),
+      coverageHistory: [{ date: '2026-12-24' }],
+    });
+
+    // A later tick: coverage comes from the local index, the archive is not due and is not fetched.
+    clock += DEFAULT_TICK_MS;
+    const second = await runBackingWatchCheck({ stateFile, archiveUrl: ARCHIVE_URL, fetchImpl, db, now: () => new Date(clock) });
+    expect(second).toMatchObject({ ok: true, archiveDue: false, archiveChecked: false, archiveChanged: false, coverageRecorded: true, error: null });
+    expect(counter.calls).toBe(1);
+    expect(second.state.checks).toBe(1);
+    expect(second.state.failures).toBe(0);
+    expect(second.state.lastAttemptAt).toBe(t0.toISOString());
+    expect(second.state.lastSuccessAt).toBe(t0.toISOString());
+    expect(second.state.coverageUpdates).toBe(2);
+    expect(second.state.lastCoverageAt).toBe(new Date(clock).toISOString());
+    expect(second.state.coverageHistory).toHaveLength(1);
+    const view = buildBackingWatchView({
+      state: second.state,
+      backing: buildBackingResponse(db, new Date(clock)),
+      now: new Date(clock),
+    });
+    expect(view.archiveDue).toBe(false);
+    expect(view.nextArchiveCheckAt).toBe(new Date(t0.getTime() + DEFAULT_ARCHIVE_INTERVAL_MS).toISOString());
+    expect(view.thresholds).toMatchObject({ archiveIntervalMs: DEFAULT_ARCHIVE_INTERVAL_MS, tickMs: DEFAULT_TICK_MS });
+
+    // Force bypasses the interval and checks immediately; the unchanged archive adds no snapshot.
+    clock += 60_000;
+    const forcedAt = clock;
+    const forced = await runBackingWatchCheck({ stateFile, archiveUrl: ARCHIVE_URL, fetchImpl, db, now: () => new Date(clock), forceArchive: true });
+    expect(forced).toMatchObject({ ok: true, archiveDue: true, archiveChecked: true, archiveChanged: false, coverageRecorded: true });
+    expect(counter.calls).toBe(2);
+    expect(forced.state.checks).toBe(2);
+    expect(forced.state.snapshots).toHaveLength(1);
+    expect(forced.state.lastAttemptAt).toBe(new Date(forcedAt).toISOString());
+
+    // Next day's tick adds a second daily coverage point and still does not fetch the archive.
+    clock = t0.getTime() + 24 * 60 * 60 * 1000;
+    const nextDay = await runBackingWatchCheck({ stateFile, archiveUrl: ARCHIVE_URL, fetchImpl, db, now: () => new Date(clock) });
+    expect(nextDay).toMatchObject({ ok: true, archiveDue: false, archiveChecked: false, coverageRecorded: true });
+    expect(counter.calls).toBe(2);
+    expect(nextDay.state.coverageHistory.map((point) => point.date)).toEqual(['2026-12-24', '2026-12-25']);
+    expect(nextDay.state.coverageUpdates).toBe(4);
+
+    // The interval is measured from the last archive attempt, so a normal tick checks again once it elapses.
+    clock = forcedAt + DEFAULT_ARCHIVE_INTERVAL_MS;
+    const due = await runBackingWatchCheck({ stateFile, archiveUrl: ARCHIVE_URL, fetchImpl, db, now: () => new Date(clock) });
+    expect(due).toMatchObject({ ok: true, archiveDue: true, archiveChecked: true, archiveChanged: false, coverageRecorded: true });
+    expect(counter.calls).toBe(3);
+
+    // A failed due check is reported (ok false) and retains the last good archive, but coverage still records locally.
+    clock += 60 * 60 * 1000;
+    const failingFetch = (async () => new Response('down', { status: 503 })) as typeof fetch;
+    const failed = await runBackingWatchCheck({ stateFile, archiveUrl: ARCHIVE_URL, fetchImpl: failingFetch, db, now: () => new Date(clock), forceArchive: true });
+    expect(failed).toMatchObject({ ok: false, archiveDue: true, archiveChecked: true, coverageRecorded: true });
+    expect(failed.state.lastError).toMatch(/HTTP 503/);
+    expect(failed.state.lastAttemptAt).toBe(new Date(clock).toISOString());
+    expect(failed.state.archive?.latest?.slug).toBe('audit-october-2026');
+    expect(failed.state.coverageUpdates).toBe(6);
   });
 });
 
@@ -200,20 +278,37 @@ describe('Watchdog view alerts and thresholds', () => {
   });
 
   it('parses threshold environment variables without treating empty strings as zero', () => {
-    expect(watchThresholdsFromEnv({})).toEqual({ staleAfterDays: 200, coverageFloorPct: 100, intervalMs: 21_600_000, disabled: false });
-    expect(watchThresholdsFromEnv({ BACKING_WATCH_STALE_DAYS: '', BACKING_WATCH_COVERAGE_FLOOR: '', BACKING_WATCH_INTERVAL_MS: '' })).toEqual({
+    expect(watchThresholdsFromEnv({})).toEqual({
       staleAfterDays: 200,
       coverageFloorPct: 100,
-      intervalMs: 21_600_000,
+      archiveIntervalMs: 604_800_000,
+      tickMs: 21_600_000,
       disabled: false,
     });
-    expect(watchThresholdsFromEnv({ BACKING_WATCH_STALE_DAYS: '365', BACKING_WATCH_COVERAGE_FLOOR: '99.5', BACKING_WATCH_INTERVAL_MS: '60000', BACKING_WATCH_DISABLED: '1' })).toEqual({
+    expect(watchThresholdsFromEnv({ BACKING_WATCH_STALE_DAYS: '', BACKING_WATCH_COVERAGE_FLOOR: '', BACKING_WATCH_INTERVAL_MS: '', BACKING_WATCH_TICK_MS: '' })).toEqual({
+      staleAfterDays: 200,
+      coverageFloorPct: 100,
+      archiveIntervalMs: 604_800_000,
+      tickMs: 21_600_000,
+      disabled: false,
+    });
+    expect(
+      watchThresholdsFromEnv({
+        BACKING_WATCH_STALE_DAYS: '365',
+        BACKING_WATCH_COVERAGE_FLOOR: '99.5',
+        BACKING_WATCH_INTERVAL_MS: '60000',
+        BACKING_WATCH_TICK_MS: '120000',
+        BACKING_WATCH_DISABLED: '1',
+      }),
+    ).toEqual({
       staleAfterDays: 365,
       coverageFloorPct: 99.5,
-      intervalMs: 60_000,
+      archiveIntervalMs: 60_000,
+      tickMs: 120_000,
       disabled: true,
     });
-    expect(watchThresholdsFromEnv({ BACKING_WATCH_INTERVAL_MS: '10' }).intervalMs).toBe(21_600_000);
+    expect(watchThresholdsFromEnv({ BACKING_WATCH_INTERVAL_MS: '10' }).archiveIntervalMs).toBe(604_800_000);
+    expect(watchThresholdsFromEnv({ BACKING_WATCH_TICK_MS: '10' }).tickMs).toBe(21_600_000);
   });
 });
 
@@ -234,11 +329,15 @@ describe('Watchdog API', () => {
       const view = (await response.json()) as {
         archiveMatchesTranscribed: boolean;
         alerts: Array<{ id: string }>;
-        thresholds: { staleAfterDays: number; coverageFloorPct: number };
+        archiveDue: boolean;
+        nextArchiveCheckAt: string | null;
+        thresholds: { staleAfterDays: number; coverageFloorPct: number; archiveIntervalMs: number; tickMs: number };
         state: { archive: { latest: { label: string } }; snapshots: unknown[]; coverageHistory: unknown[] };
       };
       expect(view.archiveMatchesTranscribed).toBe(true);
-      expect(view.thresholds).toEqual({ staleAfterDays: 200, coverageFloorPct: 100 });
+      expect(view.thresholds).toEqual({ staleAfterDays: 200, coverageFloorPct: 100, archiveIntervalMs: DEFAULT_ARCHIVE_INTERVAL_MS, tickMs: DEFAULT_TICK_MS });
+      expect(view.archiveDue).toBe(false);
+      expect(view.nextArchiveCheckAt).toBe(new Date(now.getTime() + DEFAULT_ARCHIVE_INTERVAL_MS).toISOString());
       expect(view.alerts.map((alert) => alert.id)).toEqual(['stated-disagreement-2026-10-KAG']);
       expect(view.state.archive.latest.label).toBe('October 2026');
       expect(view.state.snapshots).toHaveLength(1);

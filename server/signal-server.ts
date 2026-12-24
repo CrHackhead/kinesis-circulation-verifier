@@ -14,8 +14,9 @@
  *   SIGNAL_DISABLE_INDEXER=1         serve the API without polling Horizon
  *   SIGNAL_ALLOW_PRIVATE_WEBHOOKS=1  allow localhost/LAN webhook receivers
  *   SIGNAL_DISABLE_STATEMENTS=1      disable the local-first Yield Receipts key-signing route
- *   BACKING_WATCH_DISABLED=1         do not poll the official audit archive from this process
- *   BACKING_WATCH_INTERVAL_MS        archive watchdog interval (default 6 hours, minimum 60 s)
+ *   BACKING_WATCH_DISABLED=1         do not run the coverage/archive watchdog loop in this process
+ *   BACKING_WATCH_INTERVAL_MS        archive-list check interval (default 7 days; minimum 60 s). Coverage observations are recorded independently.
+ *   BACKING_WATCH_TICK_MS            loop tick that records the daily local coverage observation and checks archive due-ness (default 6 hours; minimum 60 s)
  *   BACKING_WATCH_STALE_DAYS         days after the latest inventory date before a stale alert (default 200)
  *   BACKING_WATCH_COVERAGE_FLOOR     percent floor for today's coverage alerts (default 100)
  */
@@ -239,6 +240,8 @@ const apiConfig: SignalApiConfig = {
     stateFile: WATCH_STATE_FILE,
     staleAfterDays: WATCH.staleAfterDays,
     coverageFloorPct: WATCH.coverageFloorPct,
+    archiveIntervalMs: WATCH.archiveIntervalMs,
+    tickMs: WATCH.tickMs,
   },
 };
 
@@ -303,21 +306,31 @@ async function deliveryLoop(): Promise<void> {
 }
 
 async function backingWatchLoop(): Promise<void> {
-  // Let the server start listening first; the first pass is one archive fetch + local coverage read.
+  // Let the server start listening first. Each tick records today's coverage point from the
+  // local index (no external request); the official archive is fetched only when due.
   await sleep(1_500, stop.signal);
   while (!stop.signal.aborted) {
     try {
-      const result = await runBackingWatchCheck({ stateFile: WATCH_STATE_FILE, db, now: () => new Date() });
+      const result = await runBackingWatchCheck({
+        stateFile: WATCH_STATE_FILE,
+        db,
+        now: () => new Date(),
+        archiveIntervalMs: WATCH.archiveIntervalMs,
+      });
       if (!result.ok) {
         console.error(`[backing-watch] archive check failed: ${result.error ?? 'unknown error'}`);
-      } else if (result.archiveChanged) {
-        const latest = result.state.archive?.latest;
-        log(`[backing-watch] archive snapshot recorded (${result.state.snapshots.length} total); newest link: ${latest?.label ?? 'none'}`);
+      } else if (result.archiveChecked) {
+        if (result.archiveChanged) {
+          const latest = result.state.archive?.latest;
+          log(`[backing-watch] archive snapshot recorded (${result.state.snapshots.length} total); newest link: ${latest?.label ?? 'none'}`);
+        } else {
+          log('[backing-watch] archive unchanged; no new snapshot');
+        }
       }
     } catch (error) {
       console.error('[backing-watch] unexpected loop error:', error);
     }
-    await sleep(WATCH.intervalMs, stop.signal);
+    await sleep(WATCH.tickMs, stop.signal);
   }
   log('[backing-watch] stopped');
 }
@@ -343,7 +356,9 @@ server.listen(PORT, HOST, () => {
   console.log(`  Tools:      /tools.html · /address-check.html · /statements.html · /backing.html`);
   console.log(`  Version ${SERVICE_VERSION} · poll ${POLL_MS} ms · webhook admin ${ADMIN_TOKEN ? 'enabled (bearer token)' : 'disabled (set SIGNAL_ADMIN_TOKEN)'}`);
   console.log(`  Registry:   ${registry ? `verified (${registry.keyId}, ${registry.payload.entries.length} entries)` : 'NOT loaded'} · Yield Receipts ${STATEMENTS_ENABLED ? 'enabled (local-first key signing)' : 'disabled'}`);
-  console.log(`  Watchdog:   ${WATCH.disabled ? 'disabled' : `audit archive every ${Math.round(WATCH.intervalMs / 60_000)} min · stale after ${WATCH.staleAfterDays} d · coverage floor ${WATCH.coverageFloorPct}%`}`);
+  console.log(
+    `  Watchdog:   ${WATCH.disabled ? 'disabled' : `archive check every ${Math.round(WATCH.archiveIntervalMs / 3_600_000)} h · loop tick ${Math.round(WATCH.tickMs / 60_000)} min (daily coverage from local index, no archive fetch unless due) · stale after ${WATCH.staleAfterDays} d · coverage floor ${WATCH.coverageFloorPct}%`}`,
+  );
   if (ALLOW_PRIVATE_WEBHOOKS) console.log('  Private/local webhook destinations are ALLOWED (prototype setting).');
 });
 

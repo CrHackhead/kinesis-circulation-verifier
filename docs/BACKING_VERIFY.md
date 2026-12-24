@@ -96,10 +96,11 @@ Full hashes, official image URLs and quotes are in the source and API response. 
 
 ## Archive watchdog
 
-`server/backing-watch.ts` polls the official archive `https://kinesis.money/audits/` and writes state to `.signal/backing-watch.json` (JSON, outside the supply database):
+`server/backing-watch.ts` watches the official archive `https://kinesis.money/audits/` and writes state to `.signal/backing-watch.json` (JSON, outside the supply database). The archive check and the daily coverage observation are deliberately decoupled:
 
+- **Why weekly by default** — audit inventory dates are roughly six-monthly (April and October) and the published letters lag them by about six weeks. The archive page measured **~128 KB compressed on 24 Dec 2026** and returned **no `ETag` or `Last-Modified`**, so conditional fetching cannot shrink it. A weekly archive check adds at most a week’s detection delay to a twice-yearly event, at roughly **7 MB/year** versus **~187 MB/year** for the original 6-hour default (4 × 128 KB/day). Users who want faster detection can lower `BACKING_WATCH_INTERVAL_MS` or force a check; the default stays polite.
 - **What it watches** — dated `/audit-<month>-<year>/` links in page order, hashed into a SHA-256 fingerprint. It records a snapshot only on the first check (baseline) and whenever that fingerprint changes; snapshots hold observedAt, entries, added/removed links and fingerprint. No snapshot means no change.
-- **What it records daily** — after a check, one coverage observation per UTC day from the index: current circulation, `againstToday` coverage %, and token change since the audited ledger for KAU/KAG. A failed archive fetch never erases the last good archive or snapshots; it sets `lastError` / `consecutiveFailures`.
+- **How the two jobs run** — the server loop wakes every `BACKING_WATCH_TICK_MS` (default 6 h). On every tick it records/refreshes **today’s coverage observation from the local index** (current circulation, `againstToday` coverage %, token change since the audited ledger for KAU/KAG) — a local DB read with **no external request**. It fetches the archive only when `lastAttemptAt` is missing, when `now − lastAttemptAt ≥ BACKING_WATCH_INTERVAL_MS` (default 7 days), or when forced (`--force-archive`). A failed archive fetch still counts as an attempt, sets `lastError` / `consecutiveFailures`, and retains the last good archive and snapshots; the next routine check waits for the interval (or is forced). `state.checks` / `failures` count archive attempts only; `state.coverageUpdates` / `lastCoverageAt` count local coverage observations. `state.coverageHistory` keeps one point per UTC day (a same-day tick replaces that day’s point).
 - **Alerts** — computed on every read from state + current backing response:
   - `archive-unreachable` — the last archive check failed;
   - `watch-not-run` — no state yet;
@@ -115,19 +116,23 @@ Schedule and thresholds:
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `BACKING_WATCH_DISABLED=1` | off | Do not poll the archive from the server process |
-| `BACKING_WATCH_INTERVAL_MS` | 21600000 (6 h) | Poll interval; minimum 60 s |
+| `BACKING_WATCH_DISABLED=1` | off | Do not run the watchdog loop (local coverage observations and archive checks) in the server process |
+| `BACKING_WATCH_INTERVAL_MS` | `604800000` (7 days) | Archive-list check interval, measured from the last archive attempt; minimum 60 s. Does **not** control the local coverage observation. |
+| `BACKING_WATCH_TICK_MS` | `21600000` (6 h) | Loop wake/tick interval; minimum 60 s. Every tick records/refreshes today’s coverage point locally and checks whether the archive is due; only a due tick fetches the archive. |
 | `BACKING_WATCH_STALE_DAYS` | 200 | Days after the newest transcribed **inventory date** before `audit-stale` |
 | `BACKING_WATCH_COVERAGE_FLOOR` | 100 | Percent floor for `coverage-<metal>` alerts (uses today’s tokens) |
 
 Commands/API:
 
 ```powershell
-npm run backing:watch            # one pass, writes state; exit 1 only if the archive fetch failed
-npm run backing:watch -- --json  # print the full BackingWatchView
+npm run backing:watch                     # scheduled tick: local daily coverage; archive fetched only if due (weekly default)
+npm run backing:watch -- --force-archive  # check the archive now, bypassing the interval
+npm run backing:watch -- --json           # full BackingWatchView plus lastRun flags (due/checked/changed/coverageRecorded/forced)
 ```
 
-`GET /api/v1/backing/watch` (public, CORS-enabled, same-origin state file read; no admin token) returns `BackingWatchView { generatedAt, archiveUrl, thresholds, state, alerts[], latestTranscribed, archiveMatchesTranscribed, untranscribedArchiveEntries, unlistedTranscribedAudits, archiveUrlReachable }`. `state` is null before the first run. The server returns 503 `watch_unavailable` when no watchdog is configured. The watchdog is displayed on `/backing.html` when the live API is used; the static build omits it (with a visible note).
+The CLI exits **1 only if an archive fetch was attempted on that pass and failed**. A tick that records coverage and skips a not-due archive check exits 0. While `BACKING_WATCH_DISABLED=1` the loop does not run, but `/api/v1/backing/watch` still serves the last state and the CLI remains available.
+
+`GET /api/v1/backing/watch` (public, CORS-enabled, same-origin state file read; no admin token) returns `BackingWatchView { generatedAt, archiveUrl, thresholds: { staleAfterDays, coverageFloorPct, archiveIntervalMs, tickMs }, nextArchiveCheckAt, archiveDue, state, alerts[], latestTranscribed, archiveMatchesTranscribed, untranscribedArchiveEntries, unlistedTranscribedAudits, archiveUrlReachable }`. `state` additionally exposes `coverageUpdates`, `lastCoverageAt`, `lastCoverageError`, and one `coverageHistory` point per UTC day. `nextArchiveCheckAt` is `lastAttemptAt + archiveIntervalMs` (null before the first attempt); `archiveDue` is true when that time has passed. `state` is null before the first run. The server returns 503 `watch_unavailable` when no watchdog is configured. The watchdog is displayed on `/backing.html` when the live API is used; the static build omits it (with a visible note).
 
 **State at verification (24 Dec 2026):** archive reachable; 14 dated audit links; newest listed October 2026; newest transcribed October 2026; one baseline snapshot; one coverage point (KAU 101.4860%, KAG 100.4112% against today); one active alert — the October 2026 KAG stated-figure disagreement. No stale or coverage-floor alert at defaults. Running the server in a later month will make the daily charts meaningful; the first point draws as a dot, not a fabricated trend.
 
@@ -148,9 +153,9 @@ npm run backing:watch -- --json  # print the full BackingWatchView
 - **Reserve bars included.** Kinesis says the audited totals include reserve bars (October 2026: 3 × 1 kg 9999 gold + 5 × ~1000 ozt 999 silver; earlier reports: 2 gold + 5 silver), explaining coverage slightly above 100% at the audit ledgers.
 - **Not verified here:** that every vault, bar, insurance policy or redemption claim is valid; that non-core addresses are external; bar-level inventory completeness; pages not transcribed. Bureau Veritas weighed a sample of over 5.0% of total weight in October 2026; bar-level lists are not in the transcribed pages.
 - **Transcription risk / mismatch.** Figures are typed from official page images; exact quotes, image links and SHA-256 values are shown. One printed KAG figure currently disagrees with official Horizon and our replay; it is flagged, not corrected, and awaits Kinesis’s clarification.
-- **Archive only through October 2026** at the checked date; later audits are not included. The watchdog is an in-process scheduled poll (single process per state directory), not an external paging service; it only alerts in the API/UI/log.
+- **Archive only through October 2026** at the checked date; later audits are not included. The watchdog is an in-process scheduled loop (single process per state directory), not an external paging service; it only alerts in the API/UI/log. It checks the archive weekly by default and records coverage on each 6-hourly loop tick; use `-- --force-archive` after seeing an announcement elsewhere.
 - **Unit basis** relies on Kinesis’s stated 1 KAU = 1 g fine gold / 1 KAG = 1 ozt fine silver; a change to that basis would invalidate direct 1:1 comparison.
 
 ## Tests
 
-`tests/backing.test.ts` (7) covers precision-aware agreement, exact coverage/headroom, eight evidence hash checks, committed October 2026 data and mismatch, synthetic index at every cited ledger and today, negative headroom, refusal when the index cannot reach a ledger, the public API and registry CORS/503 cases. `tests/backing-watch.test.ts` (7) covers archive parsing/fingerprint, baseline → unchanged → changed → failed fetch lifecycle, coverage points, alert ids/messages for mismatch, untranscribed archive entries, stale and coverage-floor thresholds, threshold env parsing, and `/api/v1/backing/watch` CORS/OPTIONS/405/503. All unit tests use fake archives and synthetic indexes; no network.
+`tests/backing.test.ts` (7) covers precision-aware agreement, exact coverage/headroom, eight evidence hash checks, committed October 2026 data and mismatch, synthetic index at every cited ledger and today, negative headroom, refusal when the index cannot reach a ledger, the public API and registry CORS/503 cases. `tests/backing-watch.test.ts` (8) covers archive parsing/fingerprint; baseline → unchanged → changed → failed fetch lifecycle; coverage points; a **weekly-default archive gate that records local coverage on non-due ticks without fetching**, the force-archive bypass, due-date reporting, and counters separated between archive checks and coverage updates; alert ids/messages for mismatch, untranscribed archive entries, stale and coverage-floor thresholds; threshold env parsing (including the new tick variable); and `/api/v1/backing/watch` CORS/OPTIONS/405/503 with the new schedule fields. All unit tests use fake archives and synthetic indexes; no network.

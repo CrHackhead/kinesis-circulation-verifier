@@ -58,6 +58,13 @@ function signedQuantity(value: string | number, decimals = 4): string {
   return `${number < 0 ? '−' : number > 0 ? '+' : ''}${absolute}`;
 }
 
+function formatSpan(ms: number): string {
+  if (ms > 0 && ms % 86_400_000 === 0) return `${ms / 86_400_000} day${ms === 86_400_000 ? '' : 's'}`;
+  if (ms > 0 && ms % 3_600_000 === 0) return `${ms / 3_600_000} hour${ms === 3_600_000 ? '' : 's'}`;
+  if (ms > 0 && ms % 60_000 === 0) return `${ms / 60_000} min${ms === 60_000 ? '' : 's'}`;
+  return `${Math.max(1, Math.round(ms / 1000))} s`;
+}
+
 function metalName(metal: Metal): string {
   return metal === 'KAU' ? 'Kinesis Gold' : 'Kinesis Silver';
 }
@@ -369,9 +376,11 @@ function WatchdogSection({ view, error }: { view: BackingWatchView | null; error
         </span>
       </div>
       <p className="trust-lede">
-        The watchdog polls the official <a href={view.archiveUrl} target="_blank" rel="noreferrer">audit archive</a> on a schedule, records a dated snapshot only when
-        its list of audit links changes, and stores a daily coverage observation from this index. It never reads or transcribes new audit figures
-        automatically: a new archive link is a prompt to verify the report by hand and add it to <code>src/backing/audits.ts</code>.
+        Kinesis publishes audits roughly twice a year, so the watchdog checks the official{' '}
+        <a href={view.archiveUrl} target="_blank" rel="noreferrer">audit archive</a> every {formatSpan(view.thresholds.archiveIntervalMs)} by default and records
+        a dated snapshot only when its list of audit links changes. Separately, every loop tick ({formatSpan(view.thresholds.tickMs)}) it stores today’s
+        coverage observation from this local index — that part makes no external request. It never reads or transcribes new audit figures automatically:
+        a new archive link is a prompt to verify the report by hand and add it to <code>src/backing/audits.ts</code>.
       </p>
 
       {view.alerts.length > 0 ? (
@@ -402,11 +411,20 @@ function WatchdogSection({ view, error }: { view: BackingWatchView | null; error
           {view.archiveMatchesTranscribed === true ? ' · matches the newest transcribed audit' : view.archiveMatchesTranscribed === false ? ' · NOT yet transcribed here' : ''}
         </span>
         <span>
-          <strong>Checks</strong> {state?.checks ?? 0} · archive failures {state?.failures ?? 0}
+          <strong>Archive checks</strong> {state?.checks ?? 0} · failures {state?.failures ?? 0}
           {latestSnapshot ? ` · ${state?.snapshots.length ?? 0} snapshot${state?.snapshots.length === 1 ? '' : 's'} · last change ${latestSnapshot.observedAt.slice(0, 10)} (${latestSnapshot.change})` : ''}
         </span>
         <span>
-          <strong>Thresholds</strong> stale after {view.thresholds.staleAfterDays} days from the latest inventory date · alert below {view.thresholds.coverageFloorPct}% against today’s tokens
+          <strong>Schedule</strong> archive every {formatSpan(view.thresholds.archiveIntervalMs)} · next archive check{' '}
+          {view.archiveDue ? 'due now' : view.nextArchiveCheckAt ? `${view.nextArchiveCheckAt.slice(0, 16).replace('T', ' ')} UTC` : 'not scheduled'} · loop tick every{' '}
+          {formatSpan(view.thresholds.tickMs)} (daily local coverage; archive fetched only when due)
+        </span>
+        <span>
+          <strong>Coverage observations</strong> {state?.coverageUpdates ?? 0} recorded from the local index · last{' '}
+          {state?.lastCoverageAt ? `${state.lastCoverageAt.slice(0, 16).replace('T', ' ')} UTC` : 'never'} · {coveragePoints.length} daily point{coveragePoints.length === 1 ? '' : 's'} stored
+        </span>
+        <span>
+          <strong>Alert thresholds</strong> stale after {view.thresholds.staleAfterDays} days from the latest inventory date · alert below {view.thresholds.coverageFloorPct}% against today’s tokens
         </span>
         <span>
           <strong>Transcribed latest</strong> {view.latestTranscribed ? `${view.latestTranscribed.label} · inventory ${view.latestTranscribed.inventoryDate}` : 'none'}
@@ -437,7 +455,8 @@ function WatchdogSection({ view, error }: { view: BackingWatchView | null; error
         </div>
       ) : (
         <p className="trust-note">
-          No coverage observations have been recorded yet. The watchdog writes one per day when the index can build the backing response.
+          No coverage observations have been recorded yet. Each loop tick records today’s point from the local index when it can build the backing response;
+          the archive is fetched separately, only when due.
         </p>
       )}
 
@@ -476,10 +495,12 @@ function WatchdogSection({ view, error }: { view: BackingWatchView | null; error
         </details>
       ) : null}
       <p className="trust-note">
-        Machine-readable: <a href="/api/v1/backing/watch" target="_blank" rel="noreferrer">/api/v1/backing/watch</a>. Thresholds are configurable with{' '}
-        <code>BACKING_WATCH_STALE_DAYS</code>, <code>BACKING_WATCH_COVERAGE_FLOOR</code> and <code>BACKING_WATCH_INTERVAL_MS</code>; the CLI{' '}
-        <code>npm run backing:watch</code> runs one pass. Snapshot timestamps are when a change was observed, not when Kinesis published it. This
-        watchdog detects change; it does not certify any new report.
+        Machine-readable: <a href="/api/v1/backing/watch" target="_blank" rel="noreferrer">/api/v1/backing/watch</a>. Configure with{' '}
+        <code>BACKING_WATCH_INTERVAL_MS</code> (archive checks; default 7 days), <code>BACKING_WATCH_TICK_MS</code> (loop tick for local coverage and
+        due-ness; default 6 hours), <code>BACKING_WATCH_STALE_DAYS</code> and <code>BACKING_WATCH_COVERAGE_FLOOR</code>. The CLI{' '}
+        <code>npm run backing:watch</code> records coverage and checks the archive only when due; add <code>-- --force-archive</code> to check it
+        immediately. Snapshot timestamps are when a change was observed, not when Kinesis published it. This watchdog detects change; it does not certify
+        any new report.
       </p>
     </section>
   );
