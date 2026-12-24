@@ -320,7 +320,7 @@ export default function App() {
         <section className="box page-head" aria-labelledby="page-title">
           <p className="page-kicker">Kinesis mainnet · KAU &amp; KAG</p>
           <h1 id="page-title" className="title page-title">
-            Circulation — Verify
+            Circulation
           </h1>
           <p className="page-subtitle">
             Check the official supply snapshot, inspect the accounting behind it, and compare it with an independent replay of
@@ -486,7 +486,7 @@ export default function App() {
       <footer className="site-footer">
         <div className="container footer-inner">
           <p>
-            <strong>Circulation Verifier</strong> is an independent, read-only project and is not affiliated with or endorsed by
+            <strong>Kinesis Community Tools</strong> is an independent, read-only project and is not affiliated with or endorsed by
             Kinesis. No wallet connection, cookies or analytics.
           </p>
           <p>

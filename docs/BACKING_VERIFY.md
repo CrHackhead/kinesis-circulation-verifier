@@ -1,4 +1,4 @@
-# Backing — Verify: audited metal vs on-chain circulation
+# Backing: audited metal vs on-chain circulation
 
 **Status:** working prototype over four published Kinesis audits, newest first: **October 2026**, April 2026, October 2025, April 2025. Independent and not affiliated with Kinesis. The metal figures are a transcription of official page images; token circulation is replayed from this project’s on-chain index. Not a new audit and not proof that every bar, vault or insurance policy is valid.
 
@@ -8,7 +8,7 @@ Open `/backing.html` (or `GET /api/v1/backing`). The page shows the latest audit
 
 For each published audit Kinesis states the audited fine metal in its letter / Bureau Veritas report (KAU in grams, KAG in troy ounces), the token circulation and ledger number at the inventory-report date, and Kinesis’s unit basis: **1 KAU = 1 g fine gold; 1 KAG = 1 ozt fine silver**.
 
-Backing Verify checks:
+Backing checks:
 
 1. **Replay vs statement** — does replayed on-chain circulation at the cited ledger agree with Kinesis’s stated token figure at the precision Kinesis printed it?
 2. **Coverage** — `audited fine metal ÷ replayed tokens at that ledger`, shown as a percent and as fine metal above/below tokens.
@@ -61,7 +61,7 @@ The API classifies each printed figure against the replay at the letter’s prin
 
 We also queried the official Horizon node directly on 24 Dec 2026: `GET https://kag-mainnet.kinesisgroup.io/coin_in_circulation/ledger/46138190` returned `"circulation": "3672140.4476000"`. The replay is therefore consistent with official Horizon at seven decimals; the printed KAG figure is the replay rounded down at three decimals. (The KAU figure at ledger 46115280 is similarly consistent: Horizon returns `2738630.0924000`, which rounds to the printed `2,738,630.092`.)
 
-**What the page shows now:** an informational blue precision note at the top (no warning), a neutral “truncated at 3 dp” label on the October 2026 KAG card and history row with the −0.0006 KAG delta, and an `info`-severity watchdog note (`stated-precision-2026-10-KAG`) with no active warnings. Embed badges use a neutral precision note instead of a warning flag. Coverage uses the replay; no printed figure was changed. `npm run backing:verify` therefore **passes with exit 0** on current data (8/8 evidence hashes match, 8/8 stated figures agree at printed precision, one informational precision note). It exits **2** only if a figure disagrees **beyond** last-digit rounding/truncation, and **1** for an evidence-hash/runtime failure. The previous version of this page listed April 2026 as latest and reported KAU 95.03% against today; both are superseded by this newly archived report.
+**What the page shows now:** an informational blue precision note at the top (no warning), a neutral “truncated at 3 dp” label on the October 2026 KAG card and history row with the −0.0006 KAG delta, and an `info`-severity watchdog note (`stated-precision-2026-10-KAG`) with no active warnings. Coverage uses the replay; no printed figure was changed. `npm run backing:verify` therefore **passes with exit 0** on current data (8/8 evidence hashes match, 8/8 stated figures agree at printed precision, one informational precision note). It exits **2** only if a figure disagrees **beyond** last-digit rounding/truncation, and **1** for an evidence-hash/runtime failure. The previous version of this page listed April 2026 as latest and reported KAU 95.03% against today; both are superseded by this newly archived report.
 
 ### Against today (24 Dec 2026; index verified through these ledgers)
 

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { AppShell } from '../components/AppShell';
 
-/** Static trust build: only the tools hub, Address Check and Backing Verify exist; links are relative. */
+/** Static trust build: only the tools hub, Address Check and Backing exist; links are relative. */
 const STATIC_MODE = import.meta.env.VITE_STATIC_TRUST === 'true';
 
 interface ToolShellProps {
@@ -13,9 +13,8 @@ interface ToolShellProps {
 
 /**
  * Shared chrome for the small independent trust tools (Address Check,
- * Payment Trace, Yield Receipts, Backing Verify, tools index). Uses the same
- * quiet top bar and left navigation as the Circulation Verifier and Supply
- * Signals pages.
+ * Payment Trace, Yield Receipts, Backing, tools index). Uses the same
+ * quiet top bar and left navigation as the Circulation and Supply Signals pages.
  */
 export function ToolShell({ kicker, title, subtitle, children }: ToolShellProps) {
   return (
@@ -34,20 +33,20 @@ export function ToolShell({ kicker, title, subtitle, children }: ToolShellProps)
       <footer className="site-footer">
         <div className="container footer-inner">
           <p>
-            <strong>{title}</strong> is part of Circulation Verifier, an independent, read-only project that is not
+            <strong>{title}</strong> is part of Kinesis Community Tools, an independent, read-only project that is not
             affiliated with or endorsed by Kinesis. No wallet connection, cookies or analytics.
           </p>
           <p>
             {STATIC_MODE ? (
               <>
                 <a href="./tools.html">Static trust tools</a> · <a href="./address-check.html">Address Check</a> ·{' '}
-                <a href="./backing.html">Backing Verify</a> · <a href="./embed-demo.html">Embed badges</a>
+                <a href="./backing.html">Backing</a>
               </>
             ) : (
               <>
-                <a href="/">Circulation Verifier</a> · <a href="/signals.html">Supply Signals</a> ·{' '}
+                <a href="/">Circulation</a> · <a href="/signals.html">Supply Signals</a> ·{' '}
                 <a href="/payment-trace.html">Payment Trace</a> · <a href="/address-check.html">Address Check</a> ·{' '}
-                <a href="/statements.html">Yield Receipts</a> · <a href="/backing.html">Backing Verify</a> ·{' '}
+                <a href="/statements.html">Yield Receipts</a> · <a href="/backing.html">Backing</a> ·{' '}
                 <a href="/tools.html">All tools</a>
               </>
             )}

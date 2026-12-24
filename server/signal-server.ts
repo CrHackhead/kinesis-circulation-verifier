@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Supply Signals server: the Circulation Verifier UI + its read-only Horizon
+ * Supply Signals server: the Kinesis Community Tools UI + its read-only Horizon
  * proxy + the new Supply Signals API, incremental indexer, and webhook worker.
  *
  *   npm run demo        build the UI and start this server on :4173
@@ -363,7 +363,7 @@ server.on('error', (error) => {
 
 server.listen(PORT, HOST, () => {
   const shownHost = HOST === '0.0.0.0' ? 'localhost' : HOST;
-  console.log(`Circulation Verifier + Supply Signals at http://${shownHost}:${PORT}`);
+  console.log(`Kinesis Community Tools + Supply Signals at http://${shownHost}:${PORT}`);
   console.log(`  UI:         http://${shownHost}:${PORT}/         · signals view: /signals.html`);
   console.log(`  API:        http://${shownHost}:${PORT}/api/v1   · discovery + endpoint list`);
   console.log(`  Health:     http://${shownHost}:${PORT}/healthz`);

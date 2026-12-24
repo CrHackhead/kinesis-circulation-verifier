@@ -398,7 +398,7 @@ function PrintReceipt({ report, year }: { report: StatementReport; year: TaxYear
   const payouts = payoutsForYear(report, year.year);
   return (
     <section className="print-receipt" aria-labelledby="print-receipt-title">
-      <p className="print-kicker">Circulation Verifier · independent prototype · not affiliated with or endorsed by Kinesis</p>
+      <p className="print-kicker">Kinesis Community Tools · independent prototype · not affiliated with or endorsed by Kinesis</p>
       <h1 id="print-receipt-title">Yield Receipt — tax-year summary</h1>
       <p className="print-meta">
         Payout year <strong>{year.year}</strong> · {year.complete ? 'full UTC calendar year covered by the selected statement range' : 'PARTIAL year — the statement range does not cover 1 Jan–31 Dec'} · generated {report.generatedAt.slice(0, 19).replace('T', ' ')} UTC

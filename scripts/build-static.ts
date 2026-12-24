@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * Build the backend-free static trust copies of Address Check + Backing Verify
+ * Build the backend-free static trust copies of Address Check + Backing
  * into dist-static/.
  *
  *   npm run build:static
  *
  * Output: index.html/tools.html, address-check.html, backing.html, assets/,
- * audit/ page images, embed.js, embed-demo.html, and data/:
+ * audit/ page images, and data/:
  *   - address-check.json  signed registry wrapper (public key + signed document);
  *                         verified in the browser with WebCrypto Ed25519.
  *   - backing.json        dated buildBackingResponse() snapshot from the local
@@ -36,7 +36,7 @@ function fail(message: string): never {
   process.exit(1);
 }
 
-console.log('[build:static] building Address Check + Backing Verify (mode static)');
+console.log('[build:static] building Address Check + Backing (mode static)');
 const viteBin = path.join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
 if (!existsSync(viteBin)) fail(`Vite was not found at ${viteBin}. Run npm ci first.`);
 const vite = spawnSync(process.execPath, [viteBin, 'build', '--mode', 'static'], { cwd: ROOT, stdio: 'inherit' });
@@ -61,7 +61,7 @@ if (!evidence.ok) {
 }
 if (!existsSync(DB_FILE)) {
   fail(
-    `No local index at ${DB_FILE}. Seed or sync Supply Signals first (npm run signal:seed) or set SIGNAL_DATA_DIR, then re-run npm run build:static. The static Backing Verify copy needs the on-chain replay snapshot.`,
+    `No local index at ${DB_FILE}. Seed or sync Supply Signals first (npm run signal:seed) or set SIGNAL_DATA_DIR, then re-run npm run build:static. The static Backing copy needs the on-chain replay snapshot.`,
   );
 }
 const db = openSignalDb(DB_FILE);
@@ -77,17 +77,9 @@ try {
 }
 writeFileSync(path.join(dataDir, 'backing.json'), `${JSON.stringify(backing, null, 2)}\n`, 'utf8');
 
-// 2b) Backend-free data at the live API paths too, so embed.js can use one code path
-//     on a static host (extensionless JSON files; fetch still parses the body).
-const staticApiDir = path.join(OUT, 'api', 'v1');
-mkdirSync(staticApiDir, { recursive: true });
-copyFileSync(path.join(dataDir, 'address-check.json'), path.join(staticApiDir, 'addresses'));
-copyFileSync(path.join(dataDir, 'backing.json'), path.join(staticApiDir, 'backing'));
-
 // 3) Root entry = tools hub (relative asset URLs still resolve from the root).
 copyFileSync(path.join(OUT, 'tools.html'), path.join(OUT, 'index.html'));
 
-if (!existsSync(path.join(OUT, 'embed.js'))) fail('embed.js was not copied by Vite; check public/embed.js.');
 const figures = backing.reports.flatMap((report) => ['KAU', 'KAG'].map((metal) => report.results[metal as 'KAU' | 'KAG']));
 const mismatches = figures.filter((figure) => !figure.statedAgrees).length;
 const precisionNotes = figures.filter((figure) => figure.statedPrecision === 'truncated').length;

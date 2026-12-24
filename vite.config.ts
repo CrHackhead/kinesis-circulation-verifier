@@ -28,7 +28,7 @@ export default defineConfig(({ mode }) => {
     input('statements', './statements.html'),
     input('backing', './backing.html'),
   ]);
-  // Static trust build: Address Check + Backing Verify (+ tools hub), no backend.
+  // Static trust build: Address Check + Backing (+ tools hub), no backend.
   const staticInputs = Object.fromEntries([
     input('tools', './tools.html'),
     input('addressCheck', './address-check.html'),

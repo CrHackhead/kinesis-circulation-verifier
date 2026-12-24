@@ -6,7 +6,7 @@
 
 A small “paste a Kinesis public address” tool at `/address-check.html`, plus a JSON API and a zero-dependency Node client. It answers one narrow question: **is this G-address one of the eight pinned Kinesis protocol accounts?**
 
-The eight accounts are the same ones the Circulation Verifier uses:
+The eight accounts are the same ones Circulation uses:
 
 | Metal | Roles |
 |---|---|
@@ -67,7 +67,7 @@ The server performs the same classification and refuses secret-shaped input with
 
 ## Static build, browser verification and permalinks
 
-`npm run build:static` produces a backend-free copy under `dist-static/` (see [STATIC_AND_EMBEDS.md](STATIC_AND_EMBEDS.md)). In that build the page loads `data/address-check.json` and verifies the signed registry **in the browser** with WebCrypto Ed25519 before answering anything (`src/registry/browser.ts`):
+`npm run build:static` produces a backend-free copy under `dist-static/` (see [STATIC_TRUST_BUILD.md](STATIC_TRUST_BUILD.md)). In that build the page loads `data/address-check.json` and verifies the signed registry **in the browser** with WebCrypto Ed25519 before answering anything (`src/registry/browser.ts`):
 
 - the SPKI public key PEM is decoded, SHA-256 hashed, and checked against the snapshot's `fingerprint` and `keyId` (and the signature's `keyId`);
 - the detached Ed25519 signature is verified over the canonical JSON of `payload` using `crypto.subtle.importKey('spki', …, { name: 'Ed25519' })` and `crypto.subtle.verify`;
@@ -75,7 +75,7 @@ The server performs the same classification and refuses secret-shaped input with
 
 Any failure fails closed (error shown, no lookups). Lookups then run locally with `lookupInVerifiedRegistry`, producing the same known/unknown notices as the server. `tests/address-registry.test.ts` runs this same browser-path code under Node 24 WebCrypto against the committed registry and a tampered copy. The static page cannot fetch `/api/v1/addresses`, so secret-shaped input has nowhere to go; it is still refused locally.
 
-**Trust anchor:** the public key ships with the static snapshot, so verification proves consistency with that key, not that the host served the genuine key. Pin the repository fingerprint out of band for a stronger anchor. Embeddable badges use the same in-browser verification (see STATIC_AND_EMBEDS).
+**Trust anchor:** the public key ships with the static snapshot, so verification proves consistency with that key, not that the host served the genuine key. Pin the repository fingerprint out of band for a stronger anchor.
 
 **Permalink:** `/address-check.html?address=<G…>` fills the input and runs the lookup once the registry is verified. A successful lookup updates the URL via `history.replaceState` to the validated public address; “Copy link to this result” copies it. Only validated public address values are ever placed in the URL — never a secret-shaped value. Unknown addresses are shareable neutral results too.
 
