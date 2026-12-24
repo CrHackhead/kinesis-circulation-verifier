@@ -1,13 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { METALS, type Metal } from '../domain/accounts';
 import { formatAmount, formatLedger } from '../domain/money';
-import {
-  BrandMark,
-  IconAlert,
-  IconCheckCircle,
-  IconInfo,
-  IconShield,
-} from '../components/Icons';
+import { AppShell } from '../components/AppShell';
+import { IconAlert, IconCheckCircle, IconInfo } from '../components/Icons';
 import type {
   ApiErrorBody,
   EventsPage,
@@ -617,35 +612,7 @@ export default function SignalsApp() {
   const showUnavailable = supply === null && supplyError !== null && !initialLoading;
 
   return (
-    <div className="site-shell signals-shell">
-      <header className="site-header">
-        <div className="container header-inner">
-          <a className="brand-button signals-brand" href="/" aria-label="Back to Circulation Verifier">
-            <BrandMark size={34} />
-            <span className="brand-wordmark">
-              <span className="brand-primary">SUPPLY</span>
-              <span className="brand-rule" aria-hidden="true" />
-              <span className="brand-secondary">SIGNALS</span>
-            </span>
-          </a>
-          <div className="header-meta">
-            <span className="network-pill">
-              <span className="network-dot" aria-hidden="true" />
-              Kinesis mainnet
-            </span>
-            <span className="read-only-pill">
-              <IconShield size={14} />
-              Read-only
-            </span>
-            <a className="signals-link" href="/">
-              <span className="signals-link-long">Circulation verifier</span>
-              <span className="signals-link-short">Verifier</span>
-              <span aria-hidden="true">←</span>
-            </a>
-          </div>
-        </div>
-      </header>
-
+    <AppShell className="signals-shell">
       <main className="container main-content signals-main">
         <section className="box page-head signals-head" aria-labelledby="page-title">
           <p className="page-kicker">Kinesis mainnet · KAU &amp; KAG</p>
@@ -693,6 +660,6 @@ export default function SignalsApp() {
           </p>
         </div>
       </footer>
-    </div>
+    </AppShell>
   );
 }

@@ -57,8 +57,6 @@ export default function ToolsApp() {
   const visibleTools = STATIC_MODE ? TOOLS.filter((tool) => tool.href === '/address-check.html' || tool.href === '/backing.html') : TOOLS;
   return (
     <ToolShell
-      primary="TRUST"
-      secondary="TOOLS"
       kicker={STATIC_MODE ? 'Static trust build · no backend' : 'Circulation Verifier · Kinesis mainnet'}
       title={STATIC_MODE ? 'Static trust tools' : 'Trust tools for Kinesis holders'}
       subtitle={

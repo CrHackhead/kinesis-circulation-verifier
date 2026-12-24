@@ -152,8 +152,6 @@ export default function AddressCheckApp() {
 
   return (
     <ToolShell
-      primary="ADDRESS"
-      secondary="CHECK"
       kicker="Payment safety · Kinesis mainnet"
       title="Address Check"
       subtitle="Paste a Kinesis public address to see whether it is one of the eight pinned protocol accounts — and to get a plain reminder that knowing an address is not the same as it being safe to pay."

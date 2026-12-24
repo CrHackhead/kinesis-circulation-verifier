@@ -8,6 +8,8 @@ Cleanup, polish and release hygiene after the v0.4 trust-tools work.
 
 ### Changed
 
+- **App shell navigation** — the top bar now holds only the home brand on the left, with nothing on the right. Verification sections and tools moved into a grouped left sidebar with an active-page treatment; it applies to the Circulation Verifier, Supply Signals, All tools hub, every trust tool and the static build. Below 980 px it becomes an accessible drawer (hamburger next to the brand, Escape/backdrop/link-click close, background scroll lock). Network/read-only status moved to the sidebar footer.
+- **Yield Receipts zero-payout clarity** — per-month red “No payout found” labels are gone. Months without a yield-labelled row are neutral rows with one calm info notice per metal explaining what the absence can mean; the rate/expected/difference columns are hidden when a metal has no yield rows, and summary wording says “without a yield row” instead of asserting a missed payout.
 - **October 2026 KAG rounding note** — the letter's `3,672,140.447` is the official Horizon/replay value `3,672,140.4476000` truncated at three decimals. It is now `statedPrecision: "truncated"` with `statedAgrees: true`: an informational precision note, not a mismatch. All eight stated token figures agree at printed precision; `npm run backing:verify` exits 0. A difference beyond ordinary rounding or last-digit truncation still warns and exits 2.
 - **Plain ledger IDs** — ledger numbers are reported as ungrouped identifiers (`46115280`, not `46,115,280`) across the UI, logs, docs and screenshots. Counts (pages, operations, events) keep thousands separators.
 - **Backing page clarity** — an at-a-glance summary strip now leads with printed-figure agreement, audit-ledger coverage, against-today coverage and watchdog state. Static snapshots show their age and warn when older than a week.
@@ -16,7 +18,7 @@ Cleanup, polish and release hygiene after the v0.4 trust-tools work.
 
 ### Fixed
 
-- **Yield Receipts live requests** — Kinesis GET signatures cover the pathname only; the statement date-range/currency query string is sent on the URL but no longer included in the signed message (the cause of HTTP 403 on the statement calls). The three account GETs also now run sequentially with strictly increasing `X-Nonce` values and send `Content-Type: application/json`, matching the official examples. A live re-test with a working read-only key remains the final verification step.
+- **Yield Receipts live requests** — Kinesis GET signatures cover the pathname only; the statement date-range/currency query string is sent on the URL but no longer included in the signed message (the cause of HTTP 403 on the statement calls). The three account GETs also now run sequentially with strictly increasing `X-Nonce` values and send `Content-Type: application/json`, matching the official examples. **Confirmed working live with a real read-only Kinesis account after the fix** (holdings + KAU/KAG statements).
 - The server exits immediately on startup errors such as `EADDRINUSE`, and starts indexer/webhook/watchdog loops only after it is listening. Shutdown aborts loops, closes connections and closes the database.
 - The reported service version now matches `package.json` (`0.4.1`) instead of staying pinned at `0.1.0`; a test keeps them aligned.
 

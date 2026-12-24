@@ -626,8 +626,6 @@ export default function BackingApp() {
 
   return (
     <ToolShell
-      primary="BACKING"
-      secondary="VERIFY"
       kicker="Reserves evidence · Kinesis mainnet"
       title="Backing — Verify"
       subtitle="Does the audited metal match the tokens? We compare the fine gold and silver Kinesis publishes in its audit letters with an independent replay of on-chain KAU/KAG at the exact inventory ledgers."
