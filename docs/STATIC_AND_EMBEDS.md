@@ -84,7 +84,7 @@ Query strings are parsed once on mount; changing a filter in the Signals UI does
 ```powershell
 npm run yield:local                # build if needed, start localhost-only server, open /statements.html
 npm run yield:local -- --no-open   # useful on headless machines
-npm run yield:local -- --port 4190 # another localhost port (or set PORT)
+npm run yield:local -- --port 4188 # another localhost port (or set PORT)
 ```
 
 `scripts/launch-yield.ts`:
