@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
@@ -6,22 +7,39 @@ const HORIZONS = {
   kag: 'https://kag-mainnet.kinesisgroup.io',
 };
 
+// `npm run dev` proxies to the local Supply Signals server (default :4173).
+const SIGNAL_API = {
+  '/api/v1': { target: 'http://127.0.0.1:4173', changeOrigin: false },
+  '/healthz': { target: 'http://127.0.0.1:4173', changeOrigin: false },
+};
+
 export default defineConfig(({ mode }) => ({
   plugins: [react()],
+  build: {
+    rollupOptions: {
+      input: {
+        main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        signals: fileURLToPath(new URL('./signals.html', import.meta.url)),
+      },
+    },
+  },
   server: {
     port: 5173,
     proxy:
       mode === 'demo'
-        ? Object.fromEntries(
-            Object.entries(HORIZONS).map(([metal, target]) => [
-              `/api/horizon/${metal}`,
-              {
-                target,
-                changeOrigin: true,
-                rewrite: (path: string) => path.replace(new RegExp(`^/api/horizon/${metal}`), ''),
-              },
-            ]),
-          )
+        ? {
+            ...Object.fromEntries(
+              Object.entries(HORIZONS).map(([metal, target]) => [
+                `/api/horizon/${metal}`,
+                {
+                  target,
+                  changeOrigin: true,
+                  rewrite: (path: string) => path.replace(new RegExp(`^/api/horizon/${metal}`), ''),
+                },
+              ]),
+            ),
+            ...SIGNAL_API,
+          }
         : undefined,
   },
   preview: {

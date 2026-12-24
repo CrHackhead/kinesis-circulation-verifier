@@ -8,6 +8,19 @@ It does **not** invent a new supply number. The Explorer already shows current m
 
 ![Circulation Verifier desktop audit view](docs/screenshots/desktop-audit.png)
 
+## New in 0.2 — Supply Signals
+
+![Supply Signals desktop view](docs/screenshots/signals-desktop.png)
+
+The same replay is now also an incremental index and a feed. **Supply Signals** (`/signals.html`) shows live supply, index/verification state and the newest qualifying events, and exposes them through an open read API and signed webhooks.
+
+- **Incremental index** — resumable raw-operation cursor, SQLite transactions per page, verified against official Horizon at all seven decimals. The first pass backfills from genesis; later polls read only what is new and re-verify at the anchor.
+- **Open read API** — `GET /api/v1/supply`, `GET /api/v1/events` (keyset pagination, filters, exact running totals) and `GET /api/v1/supply/daily` (UTC flows plus cumulative supply). CORS-enabled, keyless, `GET /api/v1` lists everything.
+- **Signed webhooks** — admin bearer-token subscriptions with metal / kind / minimum-amount filters, HMAC-SHA256 signatures, exponential-backoff retries, dead-letter status, a delivery log and a one-call test ping.
+- **Read-only UI** — supply cards with verification state, backfill progress, a filterable feed and “load older”, in the same Bulma/navy language. Linked from the verifier header.
+
+Full contract, signature recipes and operational notes: [docs/SIGNAL_API.md](docs/SIGNAL_API.md).
+
 ## Verified result — 23 December 2026
 
 The CLI walked all successful raw operations from the start of each chain up to the official latest-event anchor and applied the published Kinesis rule in integer stroops. Both audit snapshots and both latest snapshots matched official Horizon at seven decimals.
@@ -64,32 +77,43 @@ What this **does not** prove: that non-core addresses are genuinely external, th
 
 ## Quick start
 
-Requires Node.js 22 or newer. The build was verified on Node 24.18.1.
+Requires **Node.js 22.13 or newer** (Node 24.18.1 verified). The Signals index uses Node's built-in `node:sqlite`, so there is no database server to install.
 
 ```powershell
 npm ci
-npm run demo
-# http://127.0.0.1:4173
+npm run signal:seed     # optional fast bootstrap from the committed event exports (one-off, ~30s)
+npm run demo            # builds the UI and starts the verifier + Signals API on http://127.0.0.1:4173
 ```
 
-`npm run demo` builds the demo mode and starts a zero-dependency Node server that serves the static bundle and exposes a **read-only same-origin proxy** to the official Horizon `coin_in_circulation` routes. The proxy is needed only because the official nodes currently allow CORS for `https://explorer.kinesis.money` alone.
+`npm run demo` builds demo mode and starts `server/signal-server.ts`, which serves the static bundle, the **read-only same-origin Horizon proxy** for the verifier, and the Supply Signals API / indexer / webhook worker on one port. The proxy is needed only because the official Horizon nodes currently allow CORS for `https://explorer.kinesis.money` alone. Pages:
+
+- `/` — Circulation Verifier (existing)
+- `/signals.html` — Supply Signals (supply cards, verification state, event feed, API notes)
+- `/api/v1` — Signals discovery; `/healthz` — liveness and index state
+
+First start without seeding begins the from-genesis backfill (about 28 minutes for KAU in the 23 Dec run). `npm run signal:seed` imports the committed `artifacts/events-*.csv.gz` in about a minute; the first live poll then verifies it against official Horizon and catches up from the last stored token.
 
 Other commands:
 
 ```powershell
-npm run dev        # Vite dev server with the same read-only proxy
-npm run build      # production build in direct mode, intended for the Explorer origin
-npm run build:demo # production build using /api/horizon/{kau|kag}
-npm run preview    # serve the existing dist/ through server/serve.mjs
+npm run signal          # run the server against existing dist/ (no build)
+npm run signal:seed     # import artifacts/events-*.csv.gz into .signal/signals.db (empty state only)
+npm run signal:sync     # one-shot sync; non-zero exit if any metal ends degraded
+npm run dev             # Vite dev server; proxies to an already-running server on :4173
+npm run build           # production build (direct Horizon mode), two HTML entries
+npm run build:demo      # production build using same-origin proxies
+npm run preview         # original minimal server (server/serve.mjs, verifier only)
 npm run typecheck
 npm test
 ```
 
-`server/serve.mjs` reads `PORT` (default `4173`) and `HOST` (default `127.0.0.1`; use `0.0.0.0` in a container). A minimal [Dockerfile](Dockerfile) is included for a public demo host:
+`server/serve.mjs` is still the minimal verifier-only preview server (`PORT` default `4173`, `HOST` default `127.0.0.1`). The full server enables webhook administration only when `SIGNAL_ADMIN_TOKEN` is set; see [docs/SIGNAL_API.md](docs/SIGNAL_API.md) for every environment variable.
+
+Docker (multi-stage: builds the UI and a single-file server bundle, runs as non-root, stores SQLite in the `/data` volume):
 
 ```sh
-docker build -t kinesis-circulation-verifier .
-docker run --rm -p 4173:4173 kinesis-circulation-verifier
+docker build -t kinesis-signals .
+docker run --rm -p 4173:4173 -e SIGNAL_ADMIN_TOKEN=change-me -v signals-data:/data kinesis-signals
 ```
 
 ## Reproduce from raw operations
@@ -135,8 +159,14 @@ src/hooks/                   fetch state; stale data/errors never become zero
 src/components/              SummaryPanel, EventsPanel, HistoryPanel, MethodPanel, Icons
 src/App.tsx, src/styles.css  page composition and restrained Bulma 1.0.4 additions
 scripts/recompute.ts         independent CLI / scheduled-job entry point
-server/serve.mjs             static preview + allow-listed read-only Horizon proxy
-tests/                       domain, parser, comparison, SSR state and golden audit tests
+server/serve.mjs             minimal verifier-only preview + allow-listed read-only Horizon proxy
+server/signal-server.ts      full server: UI, Horizon proxy, Signals API, indexer + delivery loops
+server/signal/               SQLite schema, incremental indexer, read queries, webhooks, HTTP API
+src/signals/                 Supply Signals page, shared wire types, display helpers
+scripts/seed-signal.ts       fast local bootstrap from the committed event exports
+scripts/sync-signal.ts       one-shot sync CLI for cron / manual verification
+docs/SIGNAL_API.md           API + webhook contract, signature recipes, operations
+tests/                       domain, parser, comparison, SSR state, Signals API/index/dispatch and golden audit tests
 fixtures/audit-2026-10.json  golden audit inputs/expected values
 public/evidence/             generated UI proof bundle (manifest + KAU + KAG)
 artifacts/                   recompute reports and full qualifying-event exports
@@ -147,7 +177,7 @@ More detail for the team is in [docs/PROPOSAL.md](docs/PROPOSAL.md). The short v
 
 - **Preferred integration:** take the `src/domain` + `src/data` core and the page/components, add a top-level route inside the current Vite/React/Bulma Explorer, wrap it with the existing header/navigation, and build in **direct** mode. No new backend is needed for the snapshot, history, precision or method views. CORS already allows the Explorer origin.
 - **Independent event trail:** the community build uses the CLI and compact proof bundle. A Kinesis-hosted version could expose the event rollup already ingested by Horizon, or schedule the same reproducer and publish its small proof JSON. Never compute circulation in JavaScript `Number`.
-- **Community preview:** this repository runs as a static bundle plus tiny read-only Node proxy. No wallet, cookies, analytics, credentials or writes. The proxy allows only `GET/HEAD` on the two circulation paths and only forwards the `from` query parameter.
+- **Community preview:** the verifier is a static bundle plus a tiny read-only Node proxy. Supply Signals adds a public read API and token-protected webhook subscriptions on the same server. No wallet, cookies, analytics, Kinesis credentials or writes to Kinesis; the Horizon proxy allows only `GET/HEAD` on the two circulation paths and only forwards the `from` query parameter.
 
 ## Tests and checks
 
@@ -158,7 +188,7 @@ npm run build
 npm run build:demo
 ```
 
-The suite currently has **62 tests in 8 files**, all passing; `npm audit` reports **0 vulnerabilities**:
+The suite currently has **86 tests in 13 files**, all passing; `npm audit` reports **0 vulnerabilities**:
 
 - exact parsing/formatting and ledger validation;
 - account derivation vs pinned addresses, StrKey CRC/base32 encoding, and invalid-input guards;
@@ -167,7 +197,14 @@ The suite currently has **62 tests in 8 files**, all passing; `npm audit` report
 - Horizon payload validation, empty-vs-zero handling, direct vs proxy URL construction, retry and pagination-origin checks;
 - match and deliberately altered-proof mismatch comparisons;
 - SSR-rendered matched, mismatch, arithmetic-error, official-only and between-events states;
-- golden checks against the generated KAU/KAG evidence for both audit ledgers, exact event counts and matching latest proofs.
+- golden checks against the generated KAU/KAG evidence for both audit ledgers, exact event counts and matching latest proofs;
+- Supply Signals (fake Horizon, no network): multi-page KAU+KAG backfill, incremental resume from the stored operation cursor, interruption mid-backfill without double counting, mismatch → `degraded` → recovery without re-reading history, and a failed poll leaving the prior verification visible as stale;
+- Supply Signals HTTP API against a live local server: discovery, CORS/preflight/HEAD, supply/health, chronological cross-metal ordering with opaque-cursor keyset paging in both directions plus filters, strict validation errors, UTC daily flows with carry-forward through gap days and bounded ranges, bearer-token admin protection, secret shown once, subscription/delete/delivery endpoints;
+- database schema v2 creation and an in-place v1 → v2 migration that backfills chronological keys without losing events;
+- Supply Signals webhooks against a real local receiver: HMAC signature verification, only-future-event delivery, filters, idempotent enqueue, retry backoff with stable delivery id/payload, success after retries, dead-letter status with last error/status, signed `webhook.test`, and private-destination rejection unless explicitly allowed;
+- display helpers for UTC timestamps, signed/abbreviated amounts, counterparty labels and index progress.
+
+A live run against the real official Horizon nodes verified both seeded metals at seven decimals (KAU ledger 46,881,340 · 2,701,485.8154000; KAG ledger 47,118,620 · 3,662,175.0396000), and a live local webhook test delivery returned HTTP 200 with a matching HMAC-SHA256 signature. The Signals UI passed a real-browser CDP smoke at desktop and a true 390 px viewport (cards, filters, pagination, API panel, zero page overflow, zero console errors) with screenshots at both widths.
 
 The run also passed a **28-check headless-Edge browser smoke** against the local demo (real official Horizon through the allow-listed proxy): initial latest, audit quick action, full precision + URL state, KAU/KAG switching, latest refresh, invalid and valid custom ledger input, between-events labelling, history, method/accounts, state preservation, mobile tab fit and mobile content containment — with zero console/runtime errors. The full qualifying CSVs were separately re-read: **178,677 KAU rows / 10,593 KAG rows**, zero running-total mismatches, final totals equal to the latest proofs. Details and hashes are in [docs/VERIFICATION.md](docs/VERIFICATION.md).
 
@@ -175,7 +212,8 @@ The run also passed a **28-check headless-Edge browser smoke** against the local
 
 - This is a **prototype**, not a live Kinesis deployment. Nothing has been posted to the forum or sent to Kinesis; [docs/PROPOSAL.md](docs/PROPOSAL.md) contains draft text and the proposed integration.
 - Full raw-history recomputation is an offline/scheduled job today. The page displays official arbitrary-ledger snapshots but only claims an independent match for a ledger covered by its proof bundle. Bundled proofs exist for the audit ledgers and the latest anchors above; running the CLI refreshes them.
-- The embedded event window is deliberately recent-only. The complete CSV export is the place for every event. A production Kinesis page should provide a proper paginated event source rather than shipping a large static event file.
+- The embedded event window is deliberately recent-only. The complete CSV export is the place for every event. Supply Signals' `GET /api/v1/events` now provides a paginated event source; the verifier's embedded window deliberately stays small.
+- Supply Signals is a single-process prototype: run one server per state directory, put a rate-limited TLS reverse proxy in front of public deployments, and keep `SIGNAL_ADMIN_TOKEN` and `.signal/` private. Webhook delivery is at-least-once with no automatic dead-letter replay; pagination cursors are opaque and derived from chronological position. A from-genesis backfill takes about as long as the verifier's raw scan; the seed import is the fast path locally. See [docs/SIGNAL_API.md](docs/SIGNAL_API.md#6-operations-security-and-limits).
 - The independent replay checks the published accounting identity. It is not a substitute for the Bureau Veritas audit or physical bullion verification.
 - Browser favicon and wordmark are original neutral assets, not Kinesis logos. Kinesis can swap in its own existing header assets when integrating.
 

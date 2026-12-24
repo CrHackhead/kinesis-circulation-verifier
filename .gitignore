@@ -11,3 +11,6 @@ coverage/
 artifacts/events-*.csv
 handoff/
 *.zip
+
+.signal/
+dist-server/

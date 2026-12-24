@@ -2054,3 +2054,53 @@ pre,
     transition-duration: 0.01ms !important;
   }
 }
+
+/* -----------------------------------------------------------------------
+   Cross-link to Supply Signals (shared header)
+   ----------------------------------------------------------------------- */
+
+.signals-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 30px;
+  padding: 0.25rem 0.62rem;
+  border: 1px solid var(--cv-line-strong);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--cv-ink);
+  font-size: 0.73rem;
+  font-weight: 650;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.signals-link:hover {
+  background: var(--cv-paper);
+  border-color: #c2cfdb;
+  color: var(--cv-ink);
+  text-decoration: none;
+}
+
+.signals-link:focus-visible {
+  outline: 2px solid #6f9cc9;
+  outline-offset: 2px;
+}
+
+.signals-link-short {
+  display: none;
+}
+
+@media screen and (max-width: 700px) {
+  .signals-link-long {
+    display: none;
+  }
+
+  .signals-link-short {
+    display: inline;
+  }
+}

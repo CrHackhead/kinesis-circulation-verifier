@@ -71,15 +71,25 @@ const EMPTY_TOTALS = (): RunningTotals => ({
  * low-memory sweep and an audit trail listing.
  */
 export class CirculationAccumulator {
-  private readonly totals: RunningTotals = EMPTY_TOTALS();
+  private readonly totals: RunningTotals;
 
   readonly events: CirculationEvent[] = [];
   readonly diagnostics: DiagnosticRecord[] = [];
 
   constructor(
     private readonly accounts: CoreAccounts,
-    private readonly options: { collectEvents?: boolean } = {},
-  ) {}
+    private readonly options: {
+      collectEvents?: boolean;
+      /**
+       * Resume a previously persisted replay. The incremental indexer reloads
+       * its exact running totals so new events continue the same numbering and
+       * cumulative amounts; a fresh sweep simply omits this option.
+       */
+      initialState?: RunningTotals;
+    } = {},
+  ) {
+    this.totals = options.initialState ? { ...options.initialState } : EMPTY_TOTALS();
+  }
 
   apply(operation: HorizonOperation): CirculationEvent | undefined {
     const classification = classifyOperation(operation, this.accounts);
