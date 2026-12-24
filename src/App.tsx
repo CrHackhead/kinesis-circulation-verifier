@@ -19,16 +19,12 @@ import {
 import {
   useEvidenceBundle,
 } from './hooks/useEvidenceBundle';
+import { AppShell } from './components/AppShell';
 import { SummaryPanel, type ProofCheck } from './components/SummaryPanel';
 import { EventsPanel } from './components/EventsPanel';
 import { HistoryPanel } from './components/HistoryPanel';
 import { MethodPanel } from './components/MethodPanel';
-import {
-  BrandMark,
-  IconAlert,
-  IconRefresh,
-  IconShield,
-} from './components/Icons';
+import { IconAlert, IconRefresh } from './components/Icons';
 
 type DetailTab = 'events' | 'history' | 'method';
 
@@ -319,35 +315,7 @@ export default function App() {
         : 'Historical ledger snapshot';
 
   return (
-    <div className="site-shell">
-      <header className="site-header">
-        <div className="container header-inner">
-          <button type="button" className="brand-button" onClick={resetHome} aria-label="Circulation Verifier home">
-            <BrandMark size={34} />
-            <span className="brand-wordmark">
-              <span className="brand-primary">CIRCULATION</span>
-              <span className="brand-rule" aria-hidden="true" />
-              <span className="brand-secondary">VERIFIER</span>
-            </span>
-          </button>
-          <div className="header-meta">
-            <span className="network-pill">
-              <span className="network-dot" aria-hidden="true" />
-              Kinesis mainnet
-            </span>
-            <span className="read-only-pill">
-              <IconShield size={14} />
-              Read-only
-            </span>
-            <a className="signals-link" href="/tools.html">
-              <span className="signals-link-long">All tools</span>
-              <span className="signals-link-short">Tools</span>
-              <span aria-hidden="true">→</span>
-            </a>
-          </div>
-        </div>
-      </header>
-
+    <AppShell onHome={resetHome}>
       <main className="container main-content">
         <section className="box page-head" aria-labelledby="page-title">
           <p className="page-kicker">Kinesis mainnet · KAU &amp; KAG</p>
@@ -530,6 +498,6 @@ export default function App() {
           </p>
         </div>
       </footer>
-    </div>
+    </AppShell>
   );
 }

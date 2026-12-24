@@ -28,7 +28,7 @@ export interface SignedInput {
   publicKey: string;
   privateKey: string;
   method: 'GET';
-  /** Path including any query string, exactly as sent on the wire. */
+  /** Path to sign. Kinesis GET signatures cover the pathname only — exclude any query string. */
   path: string;
   nonce: string;
   body?: string;
@@ -39,6 +39,22 @@ export function signKinesisRequest(privateKey: string, input: Omit<SignedInput, 
   return createHmac('sha256', privateKey).update(message).digest('hex').toUpperCase();
 }
 
+let lastNonce = 0;
+
+/**
+ * X-Nonce is a millisecond timestamp that Kinesis expects to be fresh and not
+ * reused. A plain Date.now() can return the same millisecond for several
+ * requests (our holdings + two statement GETs used to fire in parallel), which
+ * makes Kinesis reject them. Keep the nonce strictly increasing within this
+ * process, even if the clock is pinned (tests) or several requests start in the
+ * same tick.
+ */
+export function nextNonce(nowMs: number = Date.now()): string {
+  const candidate = Math.max(Math.round(nowMs), lastNonce + 1);
+  lastNonce = candidate;
+  return String(candidate);
+}
+
 export function buildSignedHeaders(input: SignedInput): Record<string, string> {
   const signature = signKinesisRequest(input.privateKey, input);
   return {
@@ -46,6 +62,8 @@ export function buildSignedHeaders(input: SignedInput): Record<string, string> {
     'x-nonce': input.nonce,
     'x-signature': signature,
     Accept: 'application/json',
+    // Kinesis's official Python/PHP examples send this on every non-DELETE request, including GET.
+    'Content-Type': 'application/json',
   };
 }
 
@@ -85,7 +103,10 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/** Sign and send one read-only GET request to Kinesis's account API, with bounded retries for transient failures. */
+/**
+ * Sign and send one read-only GET request to Kinesis's account API, with bounded retries for transient failures.
+ * `input.path` may include a query string for the URL; only the pathname is signed (Kinesis's GET rule).
+ */
 export async function kinesisGet(
   input: { publicKey: string; privateKey: string; path: string },
   options: KinesisRequestOptions = {},
@@ -97,12 +118,17 @@ export async function kinesisGet(
   let lastError: KinesisApiError | null = null;
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     // A fresh nonce/signature per attempt: retries are new signed requests, never replays.
-    const nonce = String((options.now ?? (() => new Date()))().getTime());
+    const nonce = nextNonce((options.now ?? (() => new Date()))().getTime());
+    // Kinesis's live GET signature covers the pathname only. Query parameters
+    // (the statement date range and currency) are sent on the URL but are NOT
+    // part of the signed message; including them gives HTTP 403.
+    const queryIndex = input.path.indexOf('?');
+    const signedPath = queryIndex >= 0 ? input.path.slice(0, queryIndex) : input.path;
     const headers = buildSignedHeaders({
       publicKey: input.publicKey,
       privateKey: input.privateKey,
       method: 'GET',
-      path: input.path,
+      path: signedPath,
       nonce,
     });
     let response: Response;

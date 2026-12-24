@@ -13,7 +13,8 @@
  *   SIGNAL_POLL_MS                   Horizon poll interval (default 30000)
  *   SIGNAL_DISABLE_INDEXER=1         serve the API without polling Horizon
  *   SIGNAL_ALLOW_PRIVATE_WEBHOOKS=1  allow localhost/LAN webhook receivers
- *   SIGNAL_DISABLE_STATEMENTS=1      disable the local-first Yield Receipts key-signing route
+ *   SIGNAL_DISABLE_STATEMENTS=1      disable the local-first Yield Receipts key-signing route (always wins)
+ *   SIGNAL_ENABLE_STATEMENTS=1       allow Yield Receipts on a non-loopback bind (otherwise it is disabled there by default)
  *   BACKING_WATCH_DISABLED=1         do not run the coverage/archive watchdog loop in this process
  *   BACKING_WATCH_INTERVAL_MS        archive-list check interval (default 7 days; minimum 60 s). Coverage observations are recorded independently.
  *   BACKING_WATCH_TICK_MS            loop tick that records the daily local coverage observation and checks archive due-ness (default 6 hours; minimum 60 s)
@@ -32,6 +33,7 @@ import { syncAll } from './signal/indexer';
 import { dispatchDueDeliveries, enqueueDeliveries } from './signal/webhooks';
 import { loadRegistry, type LoadedRegistry } from './registry';
 import { runBackingWatchCheck, watchThresholdsFromEnv } from './backing-watch';
+import { isLoopbackBindHost, statementsEnabledForHost } from './statements/policy';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
@@ -48,7 +50,7 @@ const ADMIN_TOKEN = process.env.SIGNAL_ADMIN_TOKEN || undefined;
 const POLL_MS = Math.max(1_000, Number(process.env.SIGNAL_POLL_MS || 30_000) || 30_000);
 const DISABLE_INDEXER = process.env.SIGNAL_DISABLE_INDEXER === '1';
 const ALLOW_PRIVATE_WEBHOOKS = process.env.SIGNAL_ALLOW_PRIVATE_WEBHOOKS === '1';
-const STATEMENTS_ENABLED = process.env.SIGNAL_DISABLE_STATEMENTS !== '1';
+const STATEMENTS_ENABLED = statementsEnabledForHost(process.env, HOST);
 const WATCH = watchThresholdsFromEnv(process.env);
 const WATCH_STATE_FILE = path.join(DATA_DIR, 'backing-watch.json');
 
@@ -335,15 +337,28 @@ async function backingWatchLoop(): Promise<void> {
   log('[backing-watch] stopped');
 }
 
-const loops: Array<Promise<void>> = [deliveryLoop()];
-if (!DISABLE_INDEXER) loops.unshift(indexLoop());
-else log('[indexer] disabled by SIGNAL_DISABLE_INDEXER=1');
-if (!WATCH.disabled) loops.push(backingWatchLoop());
-else log('[backing-watch] disabled by BACKING_WATCH_DISABLED=1');
+const loops: Array<Promise<void>> = [];
+let loopsStarted = false;
+function startBackgroundLoops(): void {
+  if (loopsStarted) return;
+  loopsStarted = true;
+  loops.push(deliveryLoop());
+  if (!DISABLE_INDEXER) loops.unshift(indexLoop());
+  else log('[indexer] disabled by SIGNAL_DISABLE_INDEXER=1');
+  if (!WATCH.disabled) loops.push(backingWatchLoop());
+  else log('[backing-watch] disabled by BACKING_WATCH_DISABLED=1');
+}
+
+const STATEMENTS_LOG = STATEMENTS_ENABLED
+  ? `enabled (local-first key signing${isLoopbackBindHost(HOST) ? '' : ' on non-loopback bind'})`
+  : isLoopbackBindHost(HOST)
+    ? 'disabled by SIGNAL_DISABLE_STATEMENTS=1'
+    : 'disabled on this non-loopback bind (set SIGNAL_ENABLE_STATEMENTS=1 to enable)';
 
 server.on('error', (error) => {
   console.error(`Could not start the Supply Signals server on ${HOST}:${PORT}: ${error.message}`);
-  process.exitCode = 1;
+  // No background loops are started until the listen callback succeeds, so exiting here cannot strand timers.
+  process.exit(1);
 });
 
 server.listen(PORT, HOST, () => {
@@ -355,11 +370,12 @@ server.listen(PORT, HOST, () => {
   console.log(`  Data file:  ${DATA_FILE}`);
   console.log(`  Tools:      /tools.html · /address-check.html · /statements.html · /backing.html`);
   console.log(`  Version ${SERVICE_VERSION} · poll ${POLL_MS} ms · webhook admin ${ADMIN_TOKEN ? 'enabled (bearer token)' : 'disabled (set SIGNAL_ADMIN_TOKEN)'}`);
-  console.log(`  Registry:   ${registry ? `verified (${registry.keyId}, ${registry.payload.entries.length} entries)` : 'NOT loaded'} · Yield Receipts ${STATEMENTS_ENABLED ? 'enabled (local-first key signing)' : 'disabled'}`);
+  console.log(`  Registry:   ${registry ? `verified (${registry.keyId}, ${registry.payload.entries.length} entries)` : 'NOT loaded'} · Yield Receipts ${STATEMENTS_LOG}`);
   console.log(
     `  Watchdog:   ${WATCH.disabled ? 'disabled' : `archive check every ${Math.round(WATCH.archiveIntervalMs / 3_600_000)} h · loop tick ${Math.round(WATCH.tickMs / 60_000)} min (daily coverage from local index, no archive fetch unless due) · stale after ${WATCH.staleAfterDays} d · coverage floor ${WATCH.coverageFloorPct}%`}`,
   );
   if (ALLOW_PRIVATE_WEBHOOKS) console.log('  Private/local webhook destinations are ALLOWED (prototype setting).');
+  startBackgroundLoops();
 });
 
 let shuttingDown = false;
@@ -369,7 +385,13 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     shuttingDown = true;
     log(`\n${signal} received, shutting down…`);
     stop.abort();
-    server.close();
+    try {
+      server.close();
+      // Keep the shutdown bounded if a client leaves a connection open.
+      server.closeAllConnections?.();
+    } catch {
+      // Server may not have started listening yet.
+    }
     const waits = Promise.allSettled(loops);
     const deadline = new Promise<void>((resolve) => setTimeout(resolve, 4_000).unref());
     void Promise.race([waits, deadline]).then(() => {

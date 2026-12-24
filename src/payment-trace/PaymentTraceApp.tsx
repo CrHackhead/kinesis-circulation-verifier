@@ -436,8 +436,6 @@ export default function PaymentTraceApp() {
 
   return (
     <ToolShell
-      primary="PAYMENT"
-      secondary="TRACE"
       kicker="KAU/KAG activity · public chains"
       title="Payment Trace"
       subtitle="Did my KAU or KAG arrive? Paste a transaction hash or a public Kinesis address to see native metal movements, the public memo if one exists, and whether an operation counts as a Kinesis supply mint or redemption."

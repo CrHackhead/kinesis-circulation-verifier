@@ -156,8 +156,24 @@ function ReceiptTable({
   if (summary.months.length === 0) {
     return <p className="trust-note">{metal}: no complete accrual month is fully inside the selected range, or no balance history could be reconstructed.</p>;
   }
+  const showExpected = summary.yieldRows > 0;
+  const missingMonths = summary.months.filter((receipt) => receipt.status === 'no-payout-found').length;
   return (
-    <div className="trust-scroll">
+    <>
+      {missingMonths > 0 ? (
+        <p className="trust-notice is-info" role="note">
+          <strong>
+            {showExpected
+              ? `${missingMonths} month${missingMonths === 1 ? '' : 's'} for ${metal} show a balance but no yield row in the following payout month.`
+              : `No yield payout rows were found for ${metal} in this statement range.`}
+          </strong>{' '}
+          {showExpected
+            ? 'This is a record of the statements, not proof of a missed payment. '
+            : `${missingMonths} complete accrual month${missingMonths === 1 ? '' : 's'} show a positive average balance without a yield row. This can reflect account eligibility, how the statement labels payouts, or timing — it is not proof of a missed payment. `}
+          See the eligibility self-check below.
+        </p>
+      ) : null}
+      <div className="trust-scroll">
       <table className="trust-table receipts-table">
         <thead>
           <tr>
@@ -168,11 +184,15 @@ function ReceiptTable({
             <th scope="col">Paid dates</th>
             <th scope="col" className="num">Implied monthly</th>
             <th scope="col" className="num">Annualized</th>
-            <th scope="col" className="num">
-              Published rate % <span className="th-note">(optional)</span>
-            </th>
-            <th scope="col" className="num">Expected at rate</th>
-            <th scope="col" className="num">Difference</th>
+            {showExpected ? (
+              <>
+                <th scope="col" className="num">
+                  Published rate % <span className="th-note">(optional)</span>
+                </th>
+                <th scope="col" className="num">Expected at rate</th>
+                <th scope="col" className="num">Difference</th>
+              </>
+            ) : null}
           </tr>
         </thead>
         <tbody>
@@ -183,9 +203,11 @@ function ReceiptTable({
               <tr key={receipt.month}>
                 <td>
                   <span className="receipt-month">{receipt.month}</span>
-                  <span className={`receipt-status is-${receipt.status}`}>
-                    {receipt.status === 'paid' ? 'Paid' : receipt.status === 'no-payout-found' ? 'No payout found' : 'Payout window open'}
-                  </span>
+                  {receipt.status === 'paid' ? (
+                    <span className="receipt-status is-paid">Paid</span>
+                  ) : receipt.status === 'awaiting-payout' ? (
+                    <span className="receipt-status is-awaiting-payout">Payout window open</span>
+                  ) : null}
                 </td>
                 <td className="num mono">{fmtAmount(receipt.averageBalance)}</td>
                 <td className="num mono">{fmtAmount(receipt.closingBalance)}</td>
@@ -193,32 +215,37 @@ function ReceiptTable({
                 <td className="receipt-dates">{receipt.paidDates.length > 0 ? receipt.paidDates.join(', ') : '—'}</td>
                 <td className="num mono">{receipt.impliedMonthlyPct === null ? '—' : `${receipt.impliedMonthlyPct}%`}</td>
                 <td className="num mono">{receipt.annualizedPct === null ? '—' : `${receipt.annualizedPct}%`}</td>
-                <td className="num">
-                  <label className="sr-only" htmlFor={`rate-${metal}-${receipt.month}`}>
-                    Published {metal} holder-yield rate for {receipt.month}, percent per month
-                  </label>
-                  <input
-                    id={`rate-${metal}-${receipt.month}`}
-                    className="input is-small rate-input"
-                    type="text"
-                    inputMode="decimal"
-                    placeholder="e.g. 0.25"
-                    value={rateValue(rates, receipt.month, metal)}
-                    onChange={(event) => onRate(metal, receipt.month, event.target.value)}
-                    autoComplete="off"
-                    spellCheck={false}
-                  />
-                </td>
-                <td className="num mono">{computed === null ? '—' : `${fmtAmount(String(computed.expected), 6)} ${metal}`}</td>
-                <td className={`num mono ${computed !== null && computed.difference < -0.0000001 ? 'is-short' : ''}`}>
-                  {computed === null || awaiting ? '—' : `${signed(computed.difference, 6)} ${metal}`}
-                </td>
+                {showExpected ? (
+                  <>
+                    <td className="num">
+                      <label className="sr-only" htmlFor={`rate-${metal}-${receipt.month}`}>
+                        Published {metal} holder-yield rate for {receipt.month}, percent per month
+                      </label>
+                      <input
+                        id={`rate-${metal}-${receipt.month}`}
+                        className="input is-small rate-input"
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="e.g. 0.25"
+                        value={rateValue(rates, receipt.month, metal)}
+                        onChange={(event) => onRate(metal, receipt.month, event.target.value)}
+                        autoComplete="off"
+                        spellCheck={false}
+                      />
+                    </td>
+                    <td className="num mono">{computed === null ? '—' : `${fmtAmount(String(computed.expected), 6)} ${metal}`}</td>
+                    <td className={`num mono ${computed !== null && computed.difference < -0.0000001 ? 'is-short' : ''}`}>
+                      {computed === null || awaiting ? '—' : `${signed(computed.difference, 6)} ${metal}`}
+                    </td>
+                  </>
+                ) : null}
               </tr>
             );
           })}
         </tbody>
       </table>
-    </div>
+      </div>
+    </>
   );
 }
 
@@ -581,8 +608,6 @@ export default function StatementsApp() {
 
   return (
     <ToolShell
-      primary="YIELD"
-      secondary="RECEIPTS"
       kicker="Holder statements · local-first"
       title="Yield Receipts"
       subtitle="Turn your Kinesis account statements into a monthly receipt: what yield you were paid, what your daily balance implied, and how your metal value moved. Your keys stay in this browser and the local server — never stored or logged."
@@ -715,7 +740,7 @@ export default function StatementsApp() {
               <span className="metric-label">Yield paid in the accrual months</span>
               <span className="metric-value metric-value-small">{totalPaid || '—'}</span>
               <span className="metric-sub">
-                {paidMonthCount} payout month{paidMonthCount === 1 ? '' : 's'} matched on KAU{missingMonths > 0 ? ` · ${missingMonths} month(s) with no payout found` : ''}
+                {paidMonthCount} payout month{paidMonthCount === 1 ? '' : 's'} matched on KAU{missingMonths > 0 ? ` · ${missingMonths} month row${missingMonths === 1 ? '' : 's'} without a yield row` : ''}
               </span>
             </div>
             <div className="box metric">
@@ -815,11 +840,16 @@ export default function StatementsApp() {
                   <ReceiptTable metal={metal} report={report} rates={rates} onRate={setRate} />
                   <p className="trust-note">
                     <strong>Implied monthly</strong> = yield paid ÷ average daily balance. <strong>Annualized</strong> is
-                    that × 12, a simple annualisation, not compound APY. <strong>Expected at rate</strong> = average
-                    daily balance × the optional monthly rate you entered for that accrual month; leave it blank to hide
-                    expectations. We do not fetch published rates — read them from your Kinesis app or an official
-                    announcement. Payouts are attributed to the month before the payout date (Kinesis pays the prior
-                    month in the following month).
+                    that × 12, a simple annualisation, not compound APY.{' '}
+                    {report.metals[metal].yieldRows > 0 ? (
+                      <>
+                        <strong>Expected at rate</strong> = average daily balance × the optional monthly rate you entered
+                        for that accrual month; leave it blank to hide expectations. We do not fetch published rates — read
+                        them from your Kinesis app or an official announcement.{' '}
+                      </>
+                    ) : null}
+                    Payouts are attributed to the month before the payout date (Kinesis pays the prior month in the
+                    following month).
                   </p>
                 </>
               ) : (

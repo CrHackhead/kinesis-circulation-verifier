@@ -1,6 +1,6 @@
 {
   "name": "kinesis-circulation-verifier",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "description": "Independent Kinesis circulation verifier and Supply Signals: an incremental mint/redemption index with an open read API and signed webhooks.",
   "type": "module",

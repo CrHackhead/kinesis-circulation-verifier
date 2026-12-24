@@ -1,6 +1,6 @@
 # Yield Receipts — local-first holder statements
 
-**Status:** working local-first prototype. **Live account flows have been exercised only against fixtures, not against a funded Kinesis account** (no account credentials were available). Verification does not claim proof that a funded account works end-to-end until someone runs it with their own read-only keys and confirms the real statement shape.
+**Status:** working local-first prototype. **The live signed account flow has been exercised against a real read-only Kinesis account** — holdings and KAU/KAG balance statements. A live statement can contain no yield-labelled rows even when balances are positive; the report now says that once, plainly, instead of labelling every month as a missing payout.
 
 At `/statements.html`, Yield Receipts turns Kinesis account-balance statements into:
 
@@ -19,20 +19,22 @@ Use a **read-only API key pair** from [KMS → Settings → API Keys](https://km
 
 - The keys are typed into the page, held in browser memory only, and sent only to **this local server** in the `POST /api/v1/statements/report` body. There is no cookie, localStorage or database write; the server does not log request bodies or keys.
 - The server signs three GET requests to `https://client-api.kinesis.money`: `/v1/exchange/holdings` and `/v1/exchange/reporting/account-balance-statement` for `KAU` and `KAG`. It never calls trading/withdrawal routes. Keys are not placed in URLs or returned in the report.
-- Run the page locally. Entering keys into a hosted copy you do not control is not "local-first". The statements endpoint is same-origin only (no CORS) and can be disabled with `SIGNAL_DISABLE_STATEMENTS=1`; that is recommended on public deployments because it is a key-signing endpoint intended for first-party use.
+- Run the page locally. Entering keys into a hosted copy you do not control is not "local-first". The statements endpoint is same-origin only (no CORS). It is enabled by default only on loopback binds; a non-loopback bind disables it unless `SIGNAL_ENABLE_STATEMENTS=1` explicitly opts in, and `SIGNAL_DISABLE_STATEMENTS=1` always disables it. Explicit disabling is still recommended for public or proxied deployments because it is a key-signing endpoint intended for first-party use.
 - Errors from Kinesis are mapped to a readable message. A 401/403 gets a reminder to check the keys and their read permission; messages never echo either key.
 - **Transient failures retry** — each of the three read-only GETs retries network errors, timeouts, HTTP 429 and 5xx up to **3 attempts total** (base delay 300 ms, capped at 2 s; `Retry-After` is respected up to the cap). Retries are fresh signed requests with a new nonce/signature. 401/403 and other 4xx are never retried.
-- **One-command local launcher** — `npm run yield:local` builds the UI if missing, binds only `127.0.0.1`, disables the chain indexer and archive watchdog by default, and opens `/statements.html`. `-- --no-open` / `-- --port 4190` customise it. See [STATIC_AND_EMBEDS.md](STATIC_AND_EMBEDS.md#4-one-command-yield-receipts-launcher).
+- **One-command local launcher** — `npm run yield:local` builds the UI if missing, binds only `127.0.0.1`, disables the chain indexer and archive watchdog by default, and opens `/statements.html`. `-- --no-open` / `-- --port 4188` customise it. See [STATIC_AND_EMBEDS.md](STATIC_AND_EMBEDS.md#4-one-command-yield-receipts-launcher).
 
 Request signing follows Kinesis's public API example and community SDKs:
 
 ```text
-message   = nonce + METHOD + pathWithQuery + body      (body empty for these GETs)
+message   = nonce + METHOD + path + body      (path = URL pathname only; query string and body empty for these GETs)
 nonce     = epoch milliseconds string
 x-nonce   = nonce
 x-api-key = public key
 x-signature = uppercase hex HMAC-SHA256(private key, message)
 ```
+
+**Kinesis GET signatures cover the pathname only, not the query string.** The statement date range and currency are sent as URL query parameters but are excluded from the signed message — including them returns HTTP 403. Each signed GET gets a strictly increasing `X-Nonce` (even when requests start in the same millisecond), and the three account requests run sequentially so they arrive in order — Kinesis rejects reused or out-of-order nonces. Every non-DELETE request also sends `Content-Type: application/json`, matching Kinesis's official Python/PHP examples. Retries regenerate both the nonce and signature.
 
 ## Data flow
 
@@ -185,7 +187,7 @@ The statement payload is loosely documented by Kinesis. The parser accepts an ar
 
 ## Limits and honest caveats
 
-- **Not tested against a funded Kinesis account in this repo.** Signing, request paths, retry behaviour and field parsing are tested against fixtures and verified against public documentation/community SDKs; live credential exchange has not been exercised. Treat the first live run as a validation step and compare a month against the Kinesis app. The hardening added retries for transient failures but did not remove this caveat.
+- **A statement is not proof of eligibility.** A real account can show positive KAU balances for months with no yield-labelled payout row; eligibility depends on KYC, account status, wallet linkage and Kinesis's own rules. The report now shows these months as neutral rows with one calm info notice per metal, not a red “No payout found” label per month. Payouts are recognised only when the statement transaction type contains “yield”; check the `Transaction_Type` values listed for each metal against your Kinesis app.
 - **No official monthly rate feed found.** Expected yield is still driven by optional manual rate entries per accrual month; auto-filling from an uncitable source would be a guess. The demo rates are invented and labelled.
 - **Tax-year completeness is about the statement range only.** A “complete” year means the selected range covers 1 January–31 December (UTC); it does not prove the account had no other activity. Payout-date grouping may not match your jurisdiction’s tax treatment (cash vs accrual). This is a statement summary, not tax advice or cost-basis accounting.
 - Activity-only statements: no row means no balance data for that metal; the report states when a balance series is incomplete.
@@ -203,6 +205,6 @@ npm run yield:local          # build if needed, localhost-only server, opens /st
 npx vitest run tests/statements.test.ts
 ```
 
-`tests/statements.test.ts` (15 tests) covers the HMAC signing vector, statement path/query inclusion in the signature, OHLC parsing, normalization of wrappers/capitalized fields, daily balance carry-forward and missing-opening refusal, monthly receipts and payout attribution, the synthetic 11-month demo report, the tax-year pack (payout-date grouping, transaction IDs, complete/partial year flags, demo totals matching monthly receipts), transient retry behaviour (503 retried; 401 never retried), the live service path with injected Kinesis fixtures (checking all three account GETs are signed and that keys never appear in requests' URLs or the report), 401 error mapping, input validation, and the same-origin POST demo route (no CORS). No network is used in tests.
+`tests/statements.test.ts` (16 tests) covers the HMAC signing vector, path-only statement signatures (the date/currency query string is sent but excluded from the signed message), strictly increasing nonces and sequential signed GETs, `Content-Type` on GET, OHLC parsing, normalization of wrappers/capitalized fields, daily balance carry-forward and missing-opening refusal, monthly receipts and payout attribution, the synthetic 11-month demo report, the tax-year pack (payout-date grouping, transaction IDs, complete/partial year flags, demo totals matching monthly receipts), transient retry behaviour (503 retried; 401 never retried), the loopback-only default / explicit opt-in policy for the key-signing route, the live service path with injected Kinesis fixtures (checking all three account GETs are signed and that keys never appear in requests' URLs or the report), 401 error mapping, input validation, and the same-origin POST demo route (no CORS). No network is used in tests.
 
-The live browser smoke exercised the demo end to end (two receipt tables, 22 monthly rows, tax pack with 22 payout rows and partial-year flag, quick range setting 1 Jan–31 Dec 2025, print-media-only receipt with totals and rows) and checked no 390 px page overflow and zero console errors. **No funded-account live test was performed**; that remains the outstanding validation step for live keys.
+The live browser smoke exercised the demo end to end (two receipt tables, 22 monthly rows, tax pack with 22 payout rows and partial-year flag, quick range setting 1 Jan–31 Dec 2025, print-media-only receipt with totals and rows) and checked no 390 px page overflow and zero console errors. **The live signed flow has since been confirmed against a real read-only Kinesis account.** That live report had 140 statement rows and zero yield-labelled rows; the zero-yield state now renders one neutral info notice per metal, no per-month red labels, and omits the rate-input/expected/difference columns. Compare any live report with your Kinesis app before relying on it for tax or eligibility decisions.

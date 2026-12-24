@@ -445,7 +445,12 @@ async function routeRequest(
 
   if (pathname === '/api/v1/statements/report') {
     if (config.enableStatements === false) {
-      sendError(res, 503, 'statements_disabled', 'Yield Receipts is disabled on this server (SIGNAL_DISABLE_STATEMENTS=1). The key-signing endpoint is intended for local, first-party use.');
+      sendError(
+        res,
+        503,
+        'statements_disabled',
+        'Yield Receipts is disabled on this server. The key-signing endpoint is intended for local, first-party use; a non-loopback bind requires SIGNAL_ENABLE_STATEMENTS=1, and SIGNAL_DISABLE_STATEMENTS=1 always disables it.',
+      );
       return;
     }
     if (method !== 'POST') {

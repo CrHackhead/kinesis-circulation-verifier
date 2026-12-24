@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { DailyResponse, EventsPage, SupplyResponse, WebhookView } from '../src/signals/types';
 import { stroopsToDecimal } from '../src/domain/money';
 import { handleSignalApi, type SignalApiConfig } from '../server/signal/api';
-import { openSignalDb, readIndexState, writeIndexState, type SignalDb } from '../server/signal/db';
+import { SERVICE_VERSION, openSignalDb, readIndexState, writeIndexState, type SignalDb } from '../server/signal/db';
 import { syncAll } from '../server/signal/indexer';
 import { FakeHorizon, buildScenario, makeToken } from './fake-horizon';
 
@@ -92,7 +92,7 @@ describe('Supply Signals HTTP API', () => {
     expect(supplyResponse.headers.get('cache-control')).toBe('no-store');
     const supply = (await supplyResponse.json()) as SupplyResponse;
     expect(supply.service).toBe('kinesis-supply-signals');
-    expect(supply.version).toBe('0.1.0');
+    expect(supply.version).toBe(SERVICE_VERSION);
     expect(supply.generatedAt).toBe(NOW.toISOString());
     expect(supply.metals.map((entry) => entry.metal)).toEqual(['KAU', 'KAG']);
     for (const entry of supply.metals) {

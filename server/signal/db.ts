@@ -14,7 +14,8 @@ export type SignalDb = DatabaseSync;
 
 export const SCHEMA_VERSION = 2;
 export const SERVICE_NAME = 'kinesis-supply-signals';
-export const SERVICE_VERSION = '0.1.0';
+/** Kept in sync with package.json; tests assert the two match. */
+export const SERVICE_VERSION = '0.4.1';
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS index_state (

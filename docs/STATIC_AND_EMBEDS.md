@@ -84,7 +84,7 @@ Query strings are parsed once on mount; changing a filter in the Signals UI does
 ```powershell
 npm run yield:local                # build if needed, start localhost-only server, open /statements.html
 npm run yield:local -- --no-open   # useful on headless machines
-npm run yield:local -- --port 4190 # another localhost port (or set PORT)
+npm run yield:local -- --port 4188 # another localhost port (or set PORT)
 ```
 
 `scripts/launch-yield.ts`:
@@ -94,7 +94,7 @@ npm run yield:local -- --port 4190 # another localhost port (or set PORT)
 - opens the statements page in the default browser after `/healthz` responds (skip with `--no-open`); Ctrl+C forwards the signal to the server, which shuts down gracefully;
 - prints that keys are read-only, used per request and never stored or logged.
 
-The launcher still serves the other UI pages and APIs on the same localhost port. To use the indexer/watchdog, set `SIGNAL_DISABLE_INDEXER=0` / `BACKING_WATCH_DISABLED=0`. For statements, use read-only KMS keys; you can also click “View demo data” without keys. The hosted-deployment warning remains: set `SIGNAL_DISABLE_STATEMENTS=1` if running a public server, since `/api/v1/statements/report` is a key-signing route meant for local use.
+The launcher still serves the other UI pages and APIs on the same localhost port. To use the indexer/watchdog, set `SIGNAL_DISABLE_INDEXER=0` / `BACKING_WATCH_DISABLED=0`. For statements, use read-only KMS keys; you can also click “View demo data” without keys. The hosted-deployment rule is fail-safe: a non-loopback bind disables `/api/v1/statements/report` by default unless `SIGNAL_ENABLE_STATEMENTS=1` explicitly opts in; `SIGNAL_DISABLE_STATEMENTS=1` always disables it. Setting `SIGNAL_DISABLE_STATEMENTS=1` explicitly is still recommended for public or proxied servers, since it is a key-signing route meant for local first-party use.
 
 ## Verification
 

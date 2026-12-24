@@ -65,7 +65,8 @@ The image builds the UI and a single-file server bundle, runs as the non-root `n
 | `SIGNAL_POLL_MS` | `30000` | Horizon poll interval (minimum 1000). |
 | `SIGNAL_DISABLE_INDEXER=1` | off | Serve the existing index without polling Horizon (delivery retries still run). |
 | `SIGNAL_ALLOW_PRIVATE_WEBHOOKS=1` | off | Allow `localhost`, private and link-local webhook destinations (needed for local receivers/tests). |
-| `SIGNAL_DISABLE_STATEMENTS=1` | off | Disable `POST /api/v1/statements/report` (returns 503 `statements_disabled`). Recommended on public deployments: it is a local-first Kinesis key-signing route. |
+| `SIGNAL_DISABLE_STATEMENTS=1` | off | Always disable `POST /api/v1/statements/report` (returns 503 `statements_disabled`), including on loopback. |
+| `SIGNAL_ENABLE_STATEMENTS=1` | off | Explicit opt-in for the key-signing statements route when `HOST` is not loopback. Non-loopback binds (`0.0.0.0`, LAN addresses, etc.) disable it by default; loopback (`127.0.0.1`, `localhost`, `::1`) enables it by default. |
 | Registry files (not an env var) | `registry/` | The server loads `registry/kinesis-addresses.signed.json` and `registry/registry-public-key.pem` relative to the app root at startup; if verification fails it logs the error and address routes return 503. |
 | `BACKING_WATCH_DISABLED=1` | off | Do not run the watchdog loop (local coverage observations and archive checks) in this process (state/view still served; `npm run yield:local` enables this by default). |
 | `BACKING_WATCH_INTERVAL_MS` | `604800000` | Archive-list check interval in ms (default 7 days, minimum 60000), measured from the last archive attempt. Does not control local coverage observations. |
@@ -250,7 +251,7 @@ Looks up a Kinesis G-address in the verified registry. `200` with `verdict: "kno
 
 ### `POST /api/v1/statements/report` — same-origin only, no CORS, no bearer token
 
-The local-first Yield Receipts route. Body is either `{ "demo": true }` (synthetic account; no keys) or `{ "publicKey", "privateKey", "fromDate"?, "toDate"? }`. It uses the keys only to sign three read-only Kinesis account GETs (holdings + KAU/KAG statements), fetches public daily OHLC closes for valuation, and returns the computed report; keys are never stored, logged or returned. Limits: 16 KiB body, 400-day range, `toDate` not in the future. Errors: 400 invalid_request, 413 payload_too_large, 502 upstream_error (Kinesis API failure, keys not echoed), 503 statements_disabled, 405 wrong method. Because it is a key-signing endpoint intended for local use, run it on localhost or a trusted first-party deployment and set `SIGNAL_DISABLE_STATEMENTS=1` on public hosts. Full method, formulas, payload shape and caveats: [YIELD_RECEIPTS.md](YIELD_RECEIPTS.md).
+The local-first Yield Receipts route. Body is either `{ "demo": true }` (synthetic account; no keys) or `{ "publicKey", "privateKey", "fromDate"?, "toDate"? }`. It uses the keys only to sign three read-only Kinesis account GETs (holdings + KAU/KAG statements), fetches public daily OHLC closes for valuation, and returns the computed report; keys are never stored, logged or returned. Limits: 16 KiB body, 400-day range, `toDate` not in the future. Errors: 400 invalid_request, 413 payload_too_large, 502 upstream_error (Kinesis API failure, keys not echoed), 503 statements_disabled, 405 wrong method. Because it is a key-signing endpoint intended for local use, a loopback bind enables it by default, a non-loopback bind disables it unless `SIGNAL_ENABLE_STATEMENTS=1` is set, and `SIGNAL_DISABLE_STATEMENTS=1` always wins. Full method, formulas, payload shape and caveats: [YIELD_RECEIPTS.md](YIELD_RECEIPTS.md).
 
 ### `GET /api/v1/backing/watch` — public, CORS-enabled
 
