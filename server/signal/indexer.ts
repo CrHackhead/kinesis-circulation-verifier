@@ -300,7 +300,7 @@ export async function syncMetal(options: IndexerOptions, metal: Metal): Promise<
       if (pagesThisRun % 100 === 0) {
         const progress = target > 0 ? Math.min(100, Math.floor(((lastLedger ?? 0) / target) * 100)) : 0;
         log(
-          `[${metal}] ${progress}% · ${formatLedger(lastLedger ?? 0)} / ${formatLedger(target)} · page ${formatLedger(pagesThisRun)} · ${formatLedger(processedThisRun)} operations this run`,
+          `[${metal}] ${progress}% · ${formatLedger(lastLedger ?? 0)} / ${formatLedger(target)} · page ${pagesThisRun.toLocaleString('en-US')} · ${processedThisRun.toLocaleString('en-US')} operations this run`,
         );
       }
     }
@@ -326,7 +326,7 @@ export async function syncMetal(options: IndexerOptions, metal: Metal): Promise<
       persisted.lastError = null;
       writeIndexState(db, persisted);
       log(
-        `[${metal}] verified at ledger ${formatLedger(target)} · circulation ${stroopsToDecimal(replay.circulationStroops)} ${metal} · ${formatLedger(replay.mintEvents)} mints + ${formatLedger(replay.redemptionEvents)} redemptions · ${formatLedger(pagesThisRun)} pages / ${formatLedger(processedThisRun)} operations this run`,
+        `[${metal}] verified at ledger ${formatLedger(target)} · circulation ${stroopsToDecimal(replay.circulationStroops)} ${metal} · ${replay.mintEvents.toLocaleString('en-US')} mints + ${replay.redemptionEvents.toLocaleString('en-US')} redemptions · ${pagesThisRun.toLocaleString('en-US')} pages / ${processedThisRun.toLocaleString('en-US')} operations this run`,
       );
     } else {
       persisted.status = 'degraded';

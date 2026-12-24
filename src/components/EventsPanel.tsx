@@ -119,7 +119,7 @@ export function EventsPanel({
           <p className="section-eyebrow">Independent audit trail</p>
           <h3 className="section-title">Reconciliation events</h3>
           <p className="section-desc">
-            The latest {eventWindow.returned} of {formatLedger(eventWindow.totalEventsAtLedger)} qualifying events at or before ledger{' '}
+            The latest {eventWindow.returned} of {eventWindow.totalEventsAtLedger.toLocaleString('en-US')} qualifying events at or before ledger{' '}
             {formatLedger(evidenceSnapshot.ledger)}. Each row is one operation, with the cumulative totals immediately after it.
           </p>
         </div>

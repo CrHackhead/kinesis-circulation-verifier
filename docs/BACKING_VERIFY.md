@@ -38,20 +38,20 @@ Kinesis states KAU `2,738,630.092` at ledger `46115280` and KAG `3,672,140.447` 
 
 | Audit | Inventory date | Metal | Ledger cited | Audited fine metal | Kinesis stated tokens | Replay at that ledger (7 dp) | Agrees? | Coverage (4 dp) | Fine metal above tokens |
 |---|---|---|---:|---:|---:|---:|:---:|---:|---:|
-| October 2026 | 2026-10-26 | KAU | 46,115,280 | 2,741,630.092 g | 2,738,630.092 | 2,738,630.0924 | yes | **100.1095%** | +2,999.9996 g |
-| October 2026 | 2026-10-26 | KAG | 46,138,190 | 3,677,235.278 ozt | 3,672,140.447 | 3,672,140.4476 | yes* | **100.1387%** | +5,094.8304 ozt |
-| April 2026 | 2026-04-20 | KAU | 43,137,668 | 2,567,133.466 g | 2,565,133.465 | 2,565,133.4648 | yes | 100.0780% | +2,000.0012 g |
-| April 2026 | 2026-04-20 | KAG | 43,174,022 | 3,688,827.985 ozt | 3,683,448.057 | 3,683,448.0566 | yes | 100.1461% | +5,379.9284 ozt |
-| October 2025 | 2025-10-17 | KAU | 40,147,667 | 2,393,328.835 g | 2,391,328.834 | 2,391,328.8342 | yes | 100.0836% | +2,000.0008 g |
-| October 2025 | 2025-10-17 | KAG | 40,186,308 | 3,729,719.331 ozt | 3,724,726.860 | 3,724,726.8596 | yes | 100.1340% | +4,992.4714 ozt |
-| April 2025 | 2025-04-16 | KAU | 37,189,876 | 1,510,101.495 g | 1,508,101.495 | 1,508,101.4952 | yes | 100.1326% | +1,999.9998 g |
-| April 2025 | 2025-04-16 | KAG | 37,227,501 | 3,700,707.704 ozt | 3,695,715.133 | 3,695,715.1326 | yes | 100.1351% | +4,992.5714 ozt |
+| October 2026 | 2026-10-26 | KAU | 46115280 | 2,741,630.092 g | 2,738,630.092 | 2,738,630.0924 | yes | **100.1095%** | +2,999.9996 g |
+| October 2026 | 2026-10-26 | KAG | 46138190 | 3,677,235.278 ozt | 3,672,140.447 | 3,672,140.4476 | yes* | **100.1387%** | +5,094.8304 ozt |
+| April 2026 | 2026-04-20 | KAU | 43137668 | 2,567,133.466 g | 2,565,133.465 | 2,565,133.4648 | yes | 100.0780% | +2,000.0012 g |
+| April 2026 | 2026-04-20 | KAG | 43174022 | 3,688,827.985 ozt | 3,683,448.057 | 3,683,448.0566 | yes | 100.1461% | +5,379.9284 ozt |
+| October 2025 | 2025-10-17 | KAU | 40147667 | 2,393,328.835 g | 2,391,328.834 | 2,391,328.8342 | yes | 100.0836% | +2,000.0008 g |
+| October 2025 | 2025-10-17 | KAG | 40186308 | 3,729,719.331 ozt | 3,724,726.860 | 3,724,726.8596 | yes | 100.1340% | +4,992.4714 ozt |
+| April 2025 | 2025-04-16 | KAU | 37189876 | 1,510,101.495 g | 1,508,101.495 | 1,508,101.4952 | yes | 100.1326% | +1,999.9998 g |
+| April 2025 | 2025-04-16 | KAG | 37227501 | 3,700,707.704 ozt | 3,695,715.133 | 3,695,715.1326 | yes | 100.1351% | +4,992.5714 ozt |
 
 **All eight** stated token figures agree at the printed precision: seven match ordinary round-half-up; October 2026 KAG (marked `*`) is a last-digit downward rounding — a **truncation precision note**, not a mismatch. Coverage is audited fine metal ÷ the replayed tokens (not the printed figure). The small excess over 100% is consistent with Kinesis’s stated reserve bars being included in the audited totals.
 
 ### October 2026 KAG: last-digit precision note (informational, not a mismatch)
 
-The Kinesis letter prints KAG **3,672,140.447** at ledger 46,138,190. Our on-chain index replays **3,672,140.4476000** there. Standard round-half-up at the letter’s three decimals would print `.448`; instead the printed figure is the replay **truncated** at three decimals. The exact difference is **−0.0006 KAG** (`stated − replay = -0.0006000`), or 0.00000002% of the stated KAG figure.
+The Kinesis letter prints KAG **3,672,140.447** at ledger 46138190. Our on-chain index replays **3,672,140.4476000** there. Standard round-half-up at the letter’s three decimals would print `.448`; instead the printed figure is the replay **truncated** at three decimals. The exact difference is **−0.0006 KAG** (`stated − replay = -0.0006000`), or 0.00000002% of the stated KAG figure.
 
 The API classifies each printed figure against the replay at the letter’s printed precision:
 
@@ -59,7 +59,7 @@ The API classifies each printed figure against the replay at the letter’s prin
 - `statedPrecision: "truncated"` — equals the replay cut off at that precision and sits one last-digit unit below round-half-up (October 2026 KAG). **`statedAgrees` is true:** this is an informational precision note, not a mismatch;
 - `statedPrecision: "mismatch"` — anything beyond those two; only this would set `statedAgrees: false` and trigger a warning.
 
-We also queried the official Horizon node directly on 24 Dec 2026: `GET https://kag-mainnet.kinesisgroup.io/coin_in_circulation/ledger/46138190` returned `"circulation": "3672140.4476000"`. The replay is therefore consistent with official Horizon at seven decimals; the printed KAG figure is the replay rounded down at three decimals. (The KAU figure at ledger 46,115,280 is similarly consistent: Horizon returns `2738630.0924000`, which rounds to the printed `2,738,630.092`.)
+We also queried the official Horizon node directly on 24 Dec 2026: `GET https://kag-mainnet.kinesisgroup.io/coin_in_circulation/ledger/46138190` returned `"circulation": "3672140.4476000"`. The replay is therefore consistent with official Horizon at seven decimals; the printed KAG figure is the replay rounded down at three decimals. (The KAU figure at ledger 46115280 is similarly consistent: Horizon returns `2738630.0924000`, which rounds to the printed `2,738,630.092`.)
 
 **What the page shows now:** an informational blue precision note at the top (no warning), a neutral “truncated at 3 dp” label on the October 2026 KAG card and history row with the −0.0006 KAG delta, and an `info`-severity watchdog note (`stated-precision-2026-10-KAG`) with no active warnings. Embed badges use a neutral precision note instead of a warning flag. Coverage uses the replay; no printed figure was changed. `npm run backing:verify` therefore **passes with exit 0** on current data (8/8 evidence hashes match, 8/8 stated figures agree at printed precision, one informational precision note). It exits **2** only if a figure disagrees **beyond** last-digit rounding/truncation, and **1** for an evidence-hash/runtime failure. The previous version of this page listed April 2026 as latest and reported KAU 95.03% against today; both are superseded by this newly archived report.
 
@@ -67,8 +67,8 @@ We also queried the official Horizon node directly on 24 Dec 2026: `GET https://
 
 | Metal | Latest audited fine metal | Current on-chain circulation | Coverage today | Change in tokens since the audit ledger |
 |---|---:|---:|---:|---:|
-| KAU | 2,741,630.092 g | 2,701,485.8154 at ledger 46,881,340 | **101.4860%** | **−37,144.2770 KAU** (net redemptions) |
-| KAG | 3,677,235.278 ozt | 3,662,175.0396 at ledger 47,118,620 | **100.4112%** | **−9,965.4080 KAG** (net redemptions) |
+| KAU | 2,741,630.092 g | 2,701,485.8154 at ledger 46881340 | **101.4860%** | **−37,144.2770 KAU** (net redemptions) |
+| KAG | 3,677,235.278 ozt | 3,662,175.0396 at ledger 47118620 | **100.4112%** | **−9,965.4080 KAG** (net redemptions) |
 
 Net redemptions since the audit ledgers mean the same audited metal covers today’s smaller token count at 101.49% / 100.41%. This still reuses audit-date metal, not a fresh count of today’s vaults; coverage can move with either metal or token changes.
 

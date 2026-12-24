@@ -93,7 +93,7 @@ describe('SummaryPanel visible states', () => {
     expect(html).toContain('Recomputed from raw operations — matches Horizon');
     expect(html).toContain('2,738,630.0924');
     expect(html).toContain('title="2,738,630.0924000"');
-    expect(html).toContain('#46,115,280');
+    expect(html).toContain('#46115280');
     expect(html).toContain('2026-10-23 02:57:41 UTC');
     expect(html).not.toContain('MISMATCH');
   });
@@ -142,9 +142,10 @@ describe('SummaryPanel visible states', () => {
   it('shows the latest ledger lookup as the last qualifying event when a custom ledger falls between events', () => {
     const lookup: HorizonSnapshot = { ...official, requestedLedger: 46110000, lastLedger: 46102369 };
     const html = render({ state: 'unverified', message: 'Not bundled.' }, lookup);
-    expect(html).toContain('Ledger 46,110,000 requested');
-    expect(html).toContain('ledger 46,102,369');
-    expect(html).toContain('#46,102,369');
+    expect(html).toContain('Ledger 46110000 requested');
+    expect(html).toContain('ledger 46102369');
+    expect(html).toContain('#46102369');
+    expect(html).not.toContain('Ledger 46,110,000 requested');
     expect(html).toContain('No qualifying event occurred in between');
   });
 });

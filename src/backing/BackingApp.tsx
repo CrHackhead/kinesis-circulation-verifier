@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Metal } from '../domain/accounts';
+import { formatLedger } from '../domain/money';
 import type {
   BackingAgainstToday,
   BackingMetalResult,
@@ -114,7 +115,7 @@ function LatestCard({ metal, report, today }: { metal: Metal; report: BackingRep
           <dd>{fmt(result.fine, 3)} {unitName(metal)}</dd>
         </div>
         <div>
-          <dt>{metal} replayed at ledger {result.replayedAtLedger.toLocaleString('en-US')}</dt>
+          <dt>{metal} replayed at ledger {formatLedger(result.replayedAtLedger)}</dt>
           <dd>{fmt(result.replayedTokens, 4)} {metal} <span className="backing-check">replayed from chain</span></dd>
         </div>
         <div>
@@ -146,7 +147,7 @@ function LatestCard({ metal, report, today }: { metal: Metal; report: BackingRep
         </div>
         <p className="backing-today-line">
           Latest audited metal ÷ on-chain {metal} today: {fmt(today.fine, 3)} {today.fineUnit} ÷ {fmt(today.currentCirculation, 4)} {metal} at ledger{' '}
-          {today.currentAsOfLedger.toLocaleString('en-US')} ({today.currentAsOfTimestamp.slice(0, 10)})
+          {formatLedger(today.currentAsOfLedger)} ({today.currentAsOfTimestamp.slice(0, 10)})
         </p>
         <p className="backing-today-note">{today.note}</p>
         <p className="backing-today-change">
@@ -713,11 +714,11 @@ export default function BackingApp() {
                           </td>
                           <td className="num mono">
                             {fmt(result.replayedTokens, 4)} {metal}
-                            <span className="backing-cell-sub">ledger {result.replayedAtLedger.toLocaleString('en-US')} · {result.replayedTimestamp.slice(0, 10)}</span>
+                            <span className="backing-cell-sub">ledger {formatLedger(result.replayedAtLedger)} · {result.replayedTimestamp.slice(0, 10)}</span>
                           </td>
                           <td className="num mono">
                             {fmt(result.statedTokens, 3)} {metal}
-                            <span className="backing-cell-sub">ledger {result.statedLedger.toLocaleString('en-US')}</span>
+                            <span className="backing-cell-sub">ledger {formatLedger(result.statedLedger)}</span>
                           </td>
                           <td>
                             <span className={`trust-badge ${result.statedPrecision === 'truncated' ? 'is-muted' : result.statedAgrees ? 'is-ok' : 'is-danger'}`}>

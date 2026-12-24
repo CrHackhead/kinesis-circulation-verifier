@@ -27,11 +27,11 @@ Official Horizon at generation: `v2.16.1-kinesis.5`; Stellar Core `v18.5.0-kines
 
 ## 2. Audit snapshots — exact match
 
-### KAU — ledger 46,115,280
+### KAU — ledger 46115280
 
 | Field | Official Horizon | Independent reconstruction |
 |---|---:|---:|
-| Last qualifying event | 46,115,280 | 46,115,280 |
+| Last qualifying event | 46115280 | 46115280 |
 | Timestamp (UTC) | 2026-10-23T02:57:41Z | 2026-10-23T02:57:41Z |
 | Minted | 134,016,199.8726000 KAU | 134,016,199.8726000 KAU |
 | Redeemed | 131,277,569.7802000 KAU | 131,277,569.7802000 KAU |
@@ -42,11 +42,11 @@ Endpoint checked: [`https://kau-mainnet.kinesisgroup.io/coin_in_circulation/ledg
 
 Reconstructed event counts at this ledger: **163,802** mint events (**159,345** `create_account`, **4,457** `payment`) and **14,866** redemption payments = **178,668** qualifying events.
 
-### KAG — ledger 46,138,190
+### KAG — ledger 46138190
 
 | Field | Official Horizon | Independent reconstruction |
 |---|---:|---:|
-| Last qualifying event | 46,138,190 | 46,138,190 |
+| Last qualifying event | 46138190 | 46138190 |
 | Timestamp (UTC) | 2026-10-22T02:51:26Z | 2026-10-22T02:51:26Z |
 | Minted | 10,708,075.6627000 KAG | 10,708,075.6627000 KAG |
 | Redeemed | 7,035,935.2151000 KAG | 7,035,935.2151000 KAG |
@@ -57,7 +57,7 @@ Endpoint checked: [`https://kag-mainnet.kinesisgroup.io/coin_in_circulation/ledg
 
 Reconstructed event counts at this ledger: **9,747** mint events (**8,286** `create_account`, **1,461** `payment`) and **837** redemption payments = **10,584** qualifying events.
 
-The later timestamp in the forum header screenshots and the “2025-10-22” text in the audit thread do not change the official ledger answer: for ledger 46,138,190 Horizon returns `last_ledger_timestamp = 2026-10-22T02:51:26Z`.
+The later timestamp in the forum header screenshots and the “2025-10-22” text in the audit thread do not change the official ledger answer: for ledger 46138190 Horizon returns `last_ledger_timestamp = 2026-10-22T02:51:26Z`.
 
 ## 3. Latest verified snapshots at generation time
 
@@ -65,8 +65,8 @@ The later timestamp in the forum header screenshots and the “2025-10-22” tex
 
 | Metal | Anchor event ledger | Timestamp (UTC) | Minted | Redeemed | Circulation | Horizon match |
 |---|---:|---|---:|---:|---:|---|
-| KAU | 46,881,340 | 2026-12-09T15:07:41Z | 134,016,699.8726000 | 131,315,214.0572000 | **2,701,485.8154000** | Exact |
-| KAG | 47,118,620 | 2026-12-22T03:26:18Z | 10,757,875.6627000 | 7,095,700.6231000 | **3,662,175.0396000** | Exact |
+| KAU | 46881340 | 2026-12-09T15:07:41Z | 134,016,699.8726000 | 131,315,214.0572000 | **2,701,485.8154000** | Exact |
+| KAG | 47118620 | 2026-12-22T03:26:18Z | 10,757,875.6627000 | 7,095,700.6231000 | **3,662,175.0396000** | Exact |
 
 At KAU's latest anchor: **163,803** mints (159,346 `create_account` + 4,457 `payment`) and **14,874** redemptions = **178,677** qualifying events.
 
@@ -99,8 +99,8 @@ After the run, each qualifying-event CSV was re-read from disk and checked row b
 
 | Metal | CSV rows | Running-total mismatches | Final circulation in CSV | Last ledger |
 |---|---:|---:|---:|---:|
-| KAU | 178,677 | 0 | 2,701,485.8154000 | 46,881,340 |
-| KAG | 10,593 | 0 | 3,662,175.0396000 | 47,118,620 |
+| KAU | 178,677 | 0 | 2,701,485.8154000 | 46881340 |
+| KAG | 10,593 | 0 | 3,662,175.0396000 | 47118620 |
 
 The checked-in `artifacts/events-*.csv.gz` are gzip copies of the raw exports. Raw CSV SHA-256 values are included below for audit of the compression.
 

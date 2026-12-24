@@ -73,7 +73,7 @@ describe.each([
   it('has exact audit event counts matching Kinesis Horizon', () => {
     const audit = evidence.snapshots.find((snapshot) => snapshot.id === 'audit-2026-10')!;
     if (metal === 'KAU') {
-      // Observed at ledger 46,115,280; exact values catch a silently changed counting rule.
+      // Observed at ledger 46115280; exact values catch a silently changed counting rule.
       expect(audit.counts).toEqual({
         mintEvents: 163802,
         redemptionEvents: 14866,
