@@ -7,7 +7,9 @@ At `/statements.html`, Yield Receipts turns Kinesis account-balance statements i
 - **monthly yield receipts** — yield paid, average daily balance, implied monthly/annualised yield, optional expected-vs-paid against rates you enter;
 - an **eligibility self-check** — a checklist of Kinesis holder-yield conditions and data-driven observations (for example, a month with a balance but no payout row);
 - **daily holdings value history** — KAU/KAG balances × the daily close of Kinesis's public USD-denominated pairs, charted and available as CSV;
-- **CSV exports** of daily value history and monthly receipts.
+- **a tax-year pack** — the same positive yield rows grouped by their actual payout date (UTC), with per-metal totals, a complete/partial-year flag and payout detail including the statement transaction ID;
+- **print / save as PDF** — a receipt layout containing only the selected year’s tax-year summary, payout counts and payout rows when the browser is in print media;
+- **CSV exports** of daily value history, monthly receipts and the selected tax year.
 
 Everything is read-only. There is no wallet connection and no trading, transfer or withdrawal call.
 
@@ -19,6 +21,8 @@ Use a **read-only API key pair** from [KMS → Settings → API Keys](https://km
 - The server signs three GET requests to `https://client-api.kinesis.money`: `/v1/exchange/holdings` and `/v1/exchange/reporting/account-balance-statement` for `KAU` and `KAG`. It never calls trading/withdrawal routes. Keys are not placed in URLs or returned in the report.
 - Run the page locally. Entering keys into a hosted copy you do not control is not "local-first". The statements endpoint is same-origin only (no CORS) and can be disabled with `SIGNAL_DISABLE_STATEMENTS=1`; that is recommended on public deployments because it is a key-signing endpoint intended for first-party use.
 - Errors from Kinesis are mapped to a readable message. A 401/403 gets a reminder to check the keys and their read permission; messages never echo either key.
+- **Transient failures retry** — each of the three read-only GETs retries network errors, timeouts, HTTP 429 and 5xx up to **3 attempts total** (base delay 300 ms, capped at 2 s; `Retry-After` is respected up to the cap). Retries are fresh signed requests with a new nonce/signature. 401/403 and other 4xx are never retried.
+- **One-command local launcher** — `npm run yield:local` builds the UI if missing, binds only `127.0.0.1`, disables the chain indexer and archive watchdog by default, and opens `/statements.html`. `-- --no-open` / `-- --port 4190` customise it. See [STATIC_AND_EMBEDS.md](STATIC_AND_EMBEDS.md#4-one-command-yield-receipts-launcher).
 
 Request signing follows Kinesis's public API example and community SDKs:
 
@@ -96,6 +100,18 @@ The report **cannot** see KYC tier, blacklist/restricted status, or linked-walle
 
 Automatic observations are listed alongside; for example, if a month has a positive average balance and no payout row in a fully covered following month, the report flags it and advises checking eligibility and statement labelling with Kinesis support. Absence of a "yield" row label does not prove a payment was missed: statement labels can vary. This is a self-assessment aid, not an eligibility decision.
 
+### Tax-year pack and printable receipt
+
+The monthly receipts use **accrual months** (a payout dated in month M+1 belongs to month M). The tax-year pack is the complementary **payout-date view**: it groups every positive yield row in the requested statement range by the UTC calendar year of its payout date.
+
+- `taxPack.years[]`: `{ year, complete, KAU: { paid, payouts }, KAG: { paid, payouts } }`, newest year first. `complete` is `true` **only** when the requested range starts on or before 1 January of that year and ends on or after 31 December; it is a statement-range flag, not a certification that the account’s statements are complete. The demo range ends 24 December 2026, so its 2026 pack is correctly marked partial.
+- `taxPack.payouts[]`: `{ date, metal, amount, transactionId, accrualMonth }` sorted newest first. `date` is the UTC date of the yield row; `transactionId` is the row’s `Transaction_ID` when present (the demo uses `demo-KAU-001` etc.); `accrualMonth` is the preceding month used by the monthly receipts. Only positive yield rows are included.
+- `taxPack.note`: explains payout-date grouping, completeness and “informational, not tax advice”. This pack does **not** compute cost basis, capital gains or trading income, and does not include fees/trades.
+- **UI:** the “Tax-year pack” section shows a year summary table and the selected year’s payout rows. If more than one payout year exists, a year selector appears. Quick-range buttons set the inputs to the last complete UTC calendar year (2025 at the time of writing) or the current UTC year to date; the user still presses “Build report”. Partial years are visibly flagged. “Tax-year CSV” downloads the selected year’s payout rows with `payout_year`, `year_complete_in_range`, `metal`, `payout_date_utc`, `accrual_month`, `amount`, `transaction_id`.
+- **Print / Save as PDF:** the button calls the browser print dialog. A dedicated `.print-receipt` block is hidden on screen and becomes the only visible content in print media (`@media print` hides header/footer/form/report); it shows the demo label where applicable, statement range, generated time, per-metal yearly totals and counts, payout rows, the grouping note and the not-tax-advice/limitations text. Expected-yield inputs are interactive and are not included in the printed statement-only receipt. The smoke verifies print emulation exposes only the receipt and includes the totals/rows.
+
+**Expected-yield rates stay manual.** During this release we did not find an official machine-readable monthly Kinesis yield-rate feed suitable for auto-fill. Rather than guess or scrape inconsistently, the optional rate inputs remain per accrual month and metal, pre-filled only for the synthetic demo (where the rates are explicitly invented). The JSON and CSVs expose payouts/implied yields; the expected/difference columns are derived in the browser from what you type.
+
 ### Holdings value history
 
 `value = Σ metal balance × daily close (KAU_C1USD, KAG_C1USD)` from `https://fastapi.kinesis.money/api/market-data/ohlc` (`timeFrame=1440`), with the close carried forward over days with no candle. `KAU_USD`/`KAG_USD` is tried as a fallback if the C1USD pair returns no candles. C1USD is Kinesis's USD stablecoin pair and is treated as USD for readability; values are informational, **not** a tax statement or investment advice. If one metal's balance is unknown for a day, the total is marked `partial`; if a price is missing, the day's value is omitted.
@@ -150,6 +166,11 @@ Response shape (abridged):
   "value": { "startDate": "…", "startValue": "…", "latestDate": "…", "latestValue": "…", "change": "…", "changePct": "…",
              "high": { "date": "…", "value": "…" }, "low": { "date": "…", "value": "…" },
              "priceSymbols": { "KAU": "KAU_C1USD", "KAG": "KAG_C1USD" }, "priceSource": "…", "note": "…" },
+  "taxPack": {
+    "years": [ { "year": "2026", "complete": false, "KAU": { "paid": "0.5000000", "payouts": 2 }, "KAG": { "paid": "0.0600000", "payouts": 1 } } ],
+    "payouts": [ { "date": "2026-02-04", "metal": "KAU", "amount": "0.3000000", "transactionId": "demo-KAU-001", "accrualMonth": "2026-01" } ],
+    "note": "Grouped by payout date (UTC). … informational, not tax advice."
+  },
   "eligibility": { "automatic": false, "items": [ { "id": "kyc", "label": "…", "detail": "…" }, … ],
                    "observations": ["KAU: detected 11 yield payout rows …"] },
   "notices": [ "…" ]
@@ -164,7 +185,9 @@ The statement payload is loosely documented by Kinesis. The parser accepts an ar
 
 ## Limits and honest caveats
 
-- **Not tested against a funded Kinesis account in this repo.** Signing, request paths and field parsing are tested against fixtures and verified against public documentation/community SDKs; live credential exchange has not been exercised. Treat the first live run as a validation step and compare a month against the Kinesis app.
+- **Not tested against a funded Kinesis account in this repo.** Signing, request paths, retry behaviour and field parsing are tested against fixtures and verified against public documentation/community SDKs; live credential exchange has not been exercised. Treat the first live run as a validation step and compare a month against the Kinesis app. The hardening added retries for transient failures but did not remove this caveat.
+- **No official monthly rate feed found.** Expected yield is still driven by optional manual rate entries per accrual month; auto-filling from an uncitable source would be a guess. The demo rates are invented and labelled.
+- **Tax-year completeness is about the statement range only.** A “complete” year means the selected range covers 1 January–31 December (UTC); it does not prove the account had no other activity. Payout-date grouping may not match your jurisdiction’s tax treatment (cash vs accrual). This is a statement summary, not tax advice or cost-basis accounting.
 - Activity-only statements: no row means no balance data for that metal; the report states when a balance series is incomplete.
 - Monthly attribution assumes payouts are labelled with dates in the following month and type text containing "yield". Other labels or a different payout schedule would change results. Check `transactionTypes` shown for each metal.
 - No KYC/blacklist/wallet-linkage verification, no tax-cost-basis accounting, no investment advice. Holdings "available + allocated" is a point-in-time API value, not a tax lot.
@@ -174,9 +197,12 @@ The statement payload is loosely documented by Kinesis. The parser accepts an ar
 ## Commands and tests
 
 ```powershell
-npm run demo                 # serves the UI + API at http://127.0.0.1:4173
+npm run yield:local          # build if needed, localhost-only server, opens /statements.html
+# or: npm run demo           # serves the full UI + API at http://127.0.0.1:4173
 # open http://127.0.0.1:4173/statements.html and click "View demo data"
 npx vitest run tests/statements.test.ts
 ```
 
-`tests/statements.test.ts` (12 tests) covers the HMAC signing vector, statement path/query inclusion in the signature, OHLC parsing, normalization of wrappers/capitalized fields, daily balance carry-forward and missing-opening refusal, monthly receipts and payout attribution, the synthetic 11-month demo report, the live service path with injected Kinesis fixtures (checking all three account GETs are signed and that keys never appear in requests' URLs or the report), 401 error mapping, input validation, and the same-origin POST demo route (no CORS). No network is used in tests.
+`tests/statements.test.ts` (15 tests) covers the HMAC signing vector, statement path/query inclusion in the signature, OHLC parsing, normalization of wrappers/capitalized fields, daily balance carry-forward and missing-opening refusal, monthly receipts and payout attribution, the synthetic 11-month demo report, the tax-year pack (payout-date grouping, transaction IDs, complete/partial year flags, demo totals matching monthly receipts), transient retry behaviour (503 retried; 401 never retried), the live service path with injected Kinesis fixtures (checking all three account GETs are signed and that keys never appear in requests' URLs or the report), 401 error mapping, input validation, and the same-origin POST demo route (no CORS). No network is used in tests.
+
+The live browser smoke exercised the demo end to end (two receipt tables, 22 monthly rows, tax pack with 22 payout rows and partial-year flag, quick range setting 1 Jan–31 Dec 2025, print-media-only receipt with totals and rows) and checked no 390 px page overflow and zero console errors. **No funded-account live test was performed**; that remains the outstanding validation step for live keys.

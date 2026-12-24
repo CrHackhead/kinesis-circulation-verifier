@@ -1264,3 +1264,805 @@
     flex: 1 1 100%;
   }
 }
+
+/* -------------------------------------------------------------------------
+   v0.4 additions: Payment Trace, archive watchdog, tax pack, static badges.
+   ------------------------------------------------------------------------- */
+
+.verdict-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  margin: 0.6rem 0 0;
+  color: var(--cv-muted);
+  font-size: 0.68rem;
+  line-height: 1.55;
+}
+
+.backing-check.is-mismatch {
+  background: var(--cv-red-bg);
+  color: var(--cv-red);
+}
+
+.backing-headroom.is-short {
+  color: var(--cv-red);
+}
+
+.backing-cell-sub.is-warn {
+  color: var(--cv-red);
+}
+
+.trust-notice.is-success {
+  border-color: var(--cv-green-line);
+  background: var(--cv-green-bg);
+  color: #236042;
+}
+
+.trust-anchors {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.35rem;
+  margin: 0 0 0.8rem;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid var(--cv-line);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.86);
+  font-size: 0.71rem;
+}
+
+.trust-anchors a,
+.trust-anchor-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 0.2rem 0.55rem;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--cv-ink-soft) !important;
+  font: inherit;
+  font-weight: 650;
+  text-decoration: none !important;
+  cursor: pointer;
+}
+
+.trust-anchors a:hover,
+.trust-anchor-button:hover {
+  background: var(--cv-paper);
+  color: var(--cv-ink) !important;
+}
+
+.trust-anchor-button {
+  margin-left: auto;
+  border: 1px solid var(--cv-line-strong);
+  background: #fff;
+}
+
+.watch-alerts {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0.6rem 0 0.8rem;
+  padding: 0;
+  list-style: none;
+}
+
+.watch-alert {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--cv-line);
+  border-left: 3px solid var(--cv-muted);
+  border-radius: 5px;
+  background: #fcfdfe;
+  color: var(--cv-muted);
+  font-size: 0.72rem;
+  line-height: 1.65;
+}
+
+.watch-alert strong {
+  color: var(--cv-ink-soft);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.watch-alert.is-warning {
+  border-color: #ecd9a8;
+  border-left-color: #c9952b;
+  background: var(--cv-gold-bg);
+}
+
+.watch-alert.is-warning strong {
+  color: #6f4b0c;
+}
+
+.watch-alert.is-critical {
+  border-color: var(--cv-red-line);
+  border-left-color: var(--cv-red);
+  background: var(--cv-red-bg);
+}
+
+.watch-alert.is-critical strong {
+  color: #8f2d2d;
+}
+
+.watch-alert.is-info {
+  border-left-color: #8fa5ba;
+  background: #f5f8fb;
+}
+
+.watch-status {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.4rem 0 0.85rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--cv-line);
+  border-radius: 6px;
+  background: var(--cv-paper);
+  color: var(--cv-muted);
+  font-size: 0.69rem;
+  line-height: 1.65;
+}
+
+.watch-status strong {
+  color: var(--cv-ink-soft);
+  font-weight: 650;
+}
+
+.watch-status a {
+  font-weight: 650;
+}
+
+.trend-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+  margin: 0.55rem 0 0.5rem;
+}
+
+.trend-chart {
+  margin: 0;
+  padding: 0.7rem 0.75rem 0.65rem;
+  border: 1px solid var(--cv-line);
+  border-radius: 6px;
+  background: #fcfdfe;
+  min-width: 0;
+}
+
+.trend-chart.is-empty {
+  min-height: 160px;
+}
+
+.trend-chart-title {
+  margin: 0 0 0.35rem;
+  color: var(--cv-ink-soft);
+  font-size: 0.71rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.trend-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.trend-gridline {
+  stroke: var(--cv-line);
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+}
+
+.trend-zero {
+  stroke: var(--cv-line-strong);
+  stroke-width: 1;
+}
+
+.trend-ref {
+  stroke: #8fa5ba;
+  stroke-width: 1.2;
+  stroke-dasharray: 4 4;
+}
+
+.trend-ref-text {
+  fill: #52697f;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.trend-axis-text {
+  fill: var(--cv-muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.trend-line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.trend-series.is-gold .trend-line,
+.trend-series.is-gold .trend-point,
+.trend-series.is-gold .trend-point-last {
+  stroke: #b58425;
+  fill: #b58425;
+}
+
+.trend-series.is-silver .trend-line,
+.trend-series.is-silver .trend-point,
+.trend-series.is-silver .trend-point-last {
+  stroke: #738ca4;
+  fill: #738ca4;
+}
+
+.trend-line {
+  fill: none !important;
+}
+
+.trend-point {
+  stroke-width: 0;
+}
+
+.trend-point-last {
+  stroke: #fff !important;
+  stroke-width: 1.6 !important;
+}
+
+.trend-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin-top: 0.4rem;
+  color: var(--cv-muted);
+  font-size: 0.65rem;
+  line-height: 1.55;
+}
+
+.trend-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+}
+
+.trend-legend-item strong {
+  color: var(--cv-ink-soft);
+}
+
+.trend-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.trend-legend-item.is-gold .trend-swatch {
+  background: #b58425;
+}
+
+.trend-legend-item.is-silver .trend-swatch {
+  background: #738ca4;
+}
+
+.trend-legend-note {
+  margin-left: auto;
+  color: var(--cv-faint);
+}
+
+/* -------------------------------------------------------------------------
+   Yield Receipts: quick date ranges, tax-year pack and print receipt
+   ------------------------------------------------------------------------- */
+
+.date-shortcuts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.5rem;
+  margin-top: 0.7rem;
+}
+
+.date-shortcuts-label {
+  color: var(--cv-muted);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.075em;
+  text-transform: uppercase;
+}
+
+.date-shortcuts-hint {
+  margin: 0;
+}
+
+.tax-year-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.55rem 0 0.7rem;
+}
+
+.tax-year-tab {
+  min-height: 2rem;
+  padding: 0.25rem 0.7rem;
+  border: 1px solid var(--cv-line-strong);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--cv-ink-soft);
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.tax-year-tab.is-active {
+  border-color: var(--cv-ink);
+  background: var(--cv-ink);
+  color: #fff;
+}
+
+.tax-summary-table tr.is-selected td {
+  background: #fcfaf4;
+}
+
+.tax-payout-heading {
+  margin: 0.95rem 0 0.4rem;
+  color: var(--cv-ink-soft);
+  font-size: 0.79rem;
+  font-weight: 700;
+}
+
+.print-receipt {
+  display: none;
+}
+
+@media print {
+  body {
+    background: #fff !important;
+  }
+
+  .site-header,
+  .site-footer {
+    display: none !important;
+  }
+
+  .tool-main {
+    width: auto !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .tool-main > .tool-head,
+  .tool-main > :not(.print-receipt) {
+    display: none !important;
+  }
+
+  .print-receipt {
+    display: block !important;
+    max-width: 760px;
+    margin: 0 auto;
+    color: #111;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 10.5pt;
+    line-height: 1.5;
+  }
+
+  .print-receipt h1 {
+    margin: 0 0 8pt;
+    font-size: 21pt;
+    letter-spacing: -0.01em;
+    line-height: 1.15;
+  }
+
+  .print-receipt h2 {
+    margin: 16pt 0 5pt;
+    font-size: 12.5pt;
+  }
+
+  .print-receipt table {
+    width: 100%;
+    margin: 6pt 0 8pt;
+    border-collapse: collapse;
+    font-size: 9.5pt;
+  }
+
+  .print-receipt th,
+  .print-receipt td {
+    padding: 4pt 6pt;
+    border: 1px solid #bcc7d1;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .print-receipt thead th {
+    background: #f0f3f6;
+  }
+
+  .print-receipt .print-kicker {
+    margin: 0 0 5pt;
+    color: #555;
+    font-family: Arial, sans-serif;
+    font-size: 8pt;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .print-receipt .print-meta {
+    font-size: 10pt;
+  }
+
+  .print-receipt .print-demo {
+    padding: 5pt 7pt;
+    border: 1px solid #b08020;
+    font-weight: 700;
+  }
+
+  .print-receipt .print-footer {
+    margin-top: 12pt;
+    padding-top: 6pt;
+    border-top: 1px solid #ccc;
+    color: #555;
+    font-size: 8.5pt;
+  }
+
+  .print-receipt a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  @page {
+    margin: 16mm;
+  }
+}
+
+/* -------------------------------------------------------------------------
+   Payment Trace
+   ------------------------------------------------------------------------- */
+
+.trace-form {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-top: 0.5rem;
+}
+
+.trace-input.input {
+  flex: 1 1 360px;
+  min-width: 0;
+  height: 2.7rem;
+  border-color: var(--cv-line-strong);
+  box-shadow: none;
+  color: var(--cv-ink);
+  font-family: var(--cv-mono);
+  font-size: 0.78rem;
+}
+
+.trace-input.input:focus {
+  border-color: #8fa5ba;
+  box-shadow: 0 0 0 2px rgba(143, 165, 186, 0.2);
+}
+
+.trace-result-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.6rem 1rem;
+  margin: 1rem 0 0.45rem;
+}
+
+.trace-result-sub {
+  margin: 0.15rem 0 0;
+  max-width: 880px;
+  color: var(--cv-muted);
+  font-size: 0.77rem;
+  line-height: 1.65;
+}
+
+.trace-address-full {
+  margin: 0.05rem 0 0;
+  color: var(--cv-ink);
+  font-family: var(--cv-mono);
+  font-size: 0.71rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.trace-networks {
+  display: grid;
+  gap: 0.85rem;
+  margin-top: 0.75rem;
+}
+
+.trace-card {
+  margin-bottom: 0 !important;
+}
+
+.trace-card .trust-section-head {
+  margin-bottom: 0.35rem;
+}
+
+.trace-network-miss {
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--cv-line);
+  border-radius: 6px;
+  background: var(--cv-paper);
+  color: var(--cv-muted);
+  font-size: 0.73rem;
+  line-height: 1.65;
+}
+
+.trace-tx-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.1rem;
+  margin: 0.4rem 0 0.55rem;
+  color: var(--cv-muted);
+  font-size: 0.69rem;
+  line-height: 1.6;
+}
+
+.trace-tx-meta strong {
+  color: var(--cv-ink-soft);
+  font-weight: 650;
+}
+
+.trace-tx-meta code {
+  color: var(--cv-ink-soft);
+  font-family: var(--cv-mono);
+  font-size: 0.66rem;
+  overflow-wrap: anywhere;
+}
+
+.trace-memo {
+  margin: 0.55rem 0 0.65rem;
+  padding: 0.65rem 0.75rem 0.55rem;
+  border: 1px solid #d5e0ea;
+  border-radius: 6px;
+  background: #f6f9fc;
+}
+
+.trace-memo.is-empty {
+  border-color: var(--cv-line);
+  background: var(--cv-paper);
+}
+
+.trace-memo-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-bottom: 0.25rem;
+}
+
+.trace-memo-value {
+  display: block;
+  padding: 0.35rem 0.45rem;
+  border-radius: 4px;
+  background: #fff;
+  border: 1px solid var(--cv-line);
+  color: var(--cv-ink);
+  font-family: var(--cv-mono);
+  font-size: 0.72rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.trace-memo-none {
+  margin: 0.15rem 0 0;
+  color: var(--cv-ink-soft);
+  font-size: 0.75rem;
+  line-height: 1.6;
+}
+
+.trace-memo-truncated {
+  display: block;
+  margin-top: 0.2rem;
+  color: var(--cv-muted);
+  font-size: 0.65rem;
+}
+
+.trace-qualifying-block {
+  margin: 0.55rem 0 0.6rem;
+}
+
+.trace-qualifying-list {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trace-qualifying-list li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.6rem;
+  margin: 0;
+  color: var(--cv-muted);
+  font-size: 0.73rem;
+  line-height: 1.65;
+}
+
+.trace-qualifying-list strong {
+  color: var(--cv-ink-soft);
+  font-weight: 650;
+}
+
+.trace-qualifying-list a {
+  font-weight: 650;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.trace-none {
+  margin: 0.35rem 0 0.5rem;
+  color: var(--cv-muted);
+  font-size: 0.73rem;
+  line-height: 1.65;
+}
+
+.trace-scroll {
+  margin-top: 0.4rem;
+}
+
+.trace-table td {
+  vertical-align: top;
+}
+
+.trace-table th {
+  white-space: nowrap;
+}
+
+.trace-op-type {
+  display: block;
+  color: var(--cv-ink-soft);
+  font-size: 0.73rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.trace-op-time {
+  display: block;
+  margin-top: 0.14rem;
+  color: var(--cv-muted);
+  font-size: 0.64rem;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.trace-amount {
+  display: block;
+  color: var(--cv-ink);
+  font-family: var(--cv-mono);
+  font-size: 0.73rem;
+  font-weight: 650;
+  line-height: 1.55;
+  white-space: nowrap;
+}
+
+.trace-amount.is-in {
+  color: #236042;
+}
+
+.trace-amount.is-out {
+  color: #8f2d2d;
+}
+
+.trace-flow {
+  display: block;
+  margin-top: 0.2rem;
+}
+
+.trace-flow-line {
+  display: block;
+  margin-top: 0.1rem;
+  color: var(--cv-muted);
+  font-size: 0.65rem;
+  line-height: 1.55;
+  white-space: nowrap;
+}
+
+.trace-flow-label {
+  display: inline-block;
+  width: 2.3rem;
+  color: var(--cv-faint);
+}
+
+.trace-flow-line code {
+  color: var(--cv-ink-soft);
+  font-family: var(--cv-mono);
+  font-size: 0.65rem;
+}
+
+.trace-qual {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+}
+
+.trace-qual .trust-badge {
+  white-space: normal;
+  line-height: 1.35;
+  font-size: 0.64rem;
+  min-height: 0;
+}
+
+.trace-qual-note {
+  color: var(--cv-muted);
+  font-size: 0.64rem;
+  line-height: 1.5;
+}
+
+.trace-direction {
+  display: inline-block;
+  padding: 0.14rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid var(--cv-line);
+  font-size: 0.64rem;
+  font-weight: 650;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.trace-direction.is-in {
+  color: #236042;
+  background: var(--cv-green-bg);
+  border-color: var(--cv-green-line);
+}
+
+.trace-direction.is-out {
+  color: #7d4a16;
+  background: #fbf3e7;
+  border-color: #ecd6b5;
+}
+
+.trace-direction.is-self,
+.trace-direction.is-none {
+  color: var(--cv-muted);
+  background: var(--cv-paper);
+}
+
+.trace-tx-link {
+  font-size: 0.68rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.trace-op-note {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--cv-muted);
+  font-size: 0.62rem;
+  line-height: 1.5;
+}
+
+.trace-links {
+  margin-top: 0.55rem;
+}
+
+@media screen and (max-width: 900px) {
+  .trend-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media screen and (max-width: 760px) {
+  .trust-anchor-button {
+    margin-left: 0;
+  }
+
+  .trend-legend-note {
+    margin-left: 0;
+    width: 100%;
+  }
+}

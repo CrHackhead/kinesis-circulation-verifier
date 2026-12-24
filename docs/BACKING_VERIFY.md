@@ -1,107 +1,156 @@
 # Backing — Verify: audited metal vs on-chain circulation
 
-**Status:** working prototype over three published Kinesis audits. Independent and not affiliated with Kinesis. The numbers are a transcription of official page images and a replay from this project's on-chain index — not a new audit and not proof that every bar, vault or insurance policy is valid.
+**Status:** working prototype over four published Kinesis audits, newest first: **October 2026**, April 2026, October 2025, April 2025. Independent and not affiliated with Kinesis. The metal figures are a transcription of official page images; token circulation is replayed from this project’s on-chain index. Not a new audit and not proof that every bar, vault or insurance policy is valid.
 
-Open `/backing.html` (or `GET /api/v1/backing`) on a running server whose index covers the audit ledgers. The page shows the latest audit's coverage, the full coverage history, source quotes, the vendored page images, and the limitations.
+Open `/backing.html` (or `GET /api/v1/backing`). The page shows the latest audit’s coverage, coverage history, source quotes and page images, a live **archive watchdog**, and the limitations. Machine-readable watchdog state: `GET /api/v1/backing/watch`.
 
 ## The question it answers
 
-For each published audit Kinesis states:
+For each published audit Kinesis states the audited fine metal in its letter / Bureau Veritas report (KAU in grams, KAG in troy ounces), the token circulation and ledger number at the inventory-report date, and Kinesis’s unit basis: **1 KAU = 1 g fine gold; 1 KAG = 1 ozt fine silver**.
 
-- the **audited fine metal** in its Kinesis letter / Bureau Veritas report (KAU in grams, KAG in troy ounces);
-- the **KAU / KAG token circulation** and the **ledger number** it was measured at (the inventory-report date);
-- its unit basis: **1 KAU = 1 g fine gold; 1 KAG = 1 ozt fine silver** (see [kinesis.money/audits](https://kinesis.money/audits/)).
+Backing Verify checks:
 
-Our Supply Signals index independently replays the token circulation at that ledger from on-chain mint/redemption events. Backing Verify checks:
+1. **Replay vs statement** — does replayed on-chain circulation at the cited ledger agree with Kinesis’s stated token figure at the precision Kinesis printed it?
+2. **Coverage** — `audited fine metal ÷ replayed tokens at that ledger`, shown as a percent and as fine metal above/below tokens.
+3. **Against today** — latest audited fine metal ÷ the index’s current on-chain circulation. This compares point-in-time audited metal with today’s tokens; it is **not a new audit**.
 
-1. **Replay vs statement** — does our replayed circulation agree with Kinesis's stated token figure at the precision Kinesis printed it?
-2. **Coverage** — `audited fine metal ÷ replayed tokens at that ledger`, shown in percent and as fine metal above/below tokens.
-3. **Against today** — the latest audited fine metal ÷ the index's current on-chain circulation. This is a point-in-time metal figure compared with today's tokens, **not a new audit**.
+## The October 2026 audit (newest on the archive, checked 24 Dec 2026)
 
-## Audits transcribed (as verified on 24 Dec 2026)
+The archive was re-checked for the v0.4 watchdog work (24 December 2026) and now lists **`audit-october-2026` as “Latest audit”**. Its report was transcribed from the official page images (SHA-256 below) and added to `src/backing/audits.ts`.
 
-| Audit | Inventory date | Metal | Ledger cited | Audited fine metal | Kinesis stated tokens | Our replay at that ledger | Coverage | Fine metal above tokens |
-|---|---|---|---:|---:|---:|---:|---:|---:|
-| April 2026 | 2026-04-20 | KAU | 43,137,668 | 2,567,133.466 g | 2,565,133.465 | 2,565,133.4648 | **100.08%** | +2,000.001 g |
-| April 2026 | 2026-04-20 | KAG | 43,174,022 | 3,688,827.985 ozt | 3,683,448.057 | 3,683,448.0566 | **100.15%** | +5,379.928 ozt |
-| October 2025 | 2025-10-17 | KAU | 40,147,667 | 2,393,328.835 g | 2,391,328.834 | 2,391,328.8342 | **100.08%** | +2,000.001 g |
-| October 2025 | 2025-10-17 | KAG | 40,186,308 | 3,729,719.331 ozt | 3,724,726.860 | 3,724,726.8596 | **100.13%** | +4,992.471 ozt |
-| April 2025 | 2025-04-16 | KAU | 37,189,876 | 1,510,101.495 g | 1,508,101.495 | 1,508,101.4952 | **100.13%** | +2,000.000 g |
-| April 2025 | 2025-04-16 | KAG | 37,227,501 | 3,700,707.704 ozt | 3,695,715.133 | 3,695,715.1326 | **100.14%** | +4,992.571 ozt |
+| Field | October 2026 report |
+|---|---|
+| Audit page | https://kinesis.money/audit-october-2026/ |
+| Inventory date | 2026-10-26 |
+| Attendance | 28 October – 3 November 2026 |
+| Bureau Veritas Audit Reference Date | 2026-10-28 |
+| Kinesis letter | 2026-12-07 (Thomas Coughlin, CEO) |
+| Bureau Veritas letter | 2026-12-03 (Eleanor Green, Client Account Coordinator) |
+| Bureau Veritas ref | UKWPM-26-006820 |
+| Auditor | Bureau Veritas Commodities UK Ltd; the ABX letter names “Inspectare International, a Bureau Veritas company” |
+| Inventory items | 5,209 gold · 30,291 silver · 35,500 total (p.4) |
+| Sample | Over 5.0% of total weight weighed; no non-conformities reported concerning items weighed (pp.3, 5) |
+| Reserve | 3 × 1 kg 9999 gold bars + 5 × ~1000 ozt 999 silver bars, “reflected in the total metal holdings” (p.1) — this report says **3** gold bars; earlier reports said 2 |
 
-All six stated token figures agree with our replay at the printed precision. The small excess over 100% is consistent with Kinesis's stated **reserve bars** (2 × 1 kg 9999 gold + 5 × ~1000 ozt 999 silver) being included in the audited totals.
+Kinesis states KAU `2,738,630.092` at ledger `46115280` and KAG `3,672,140.447` at ledger `46138190`, both marked Mon, 26 Oct 2026. Bureau Veritas reconciles fine gold `2,741,630.092 g` and fine silver `3,677,235.278 ozt` at the Audit Reference Date.
 
-### Against today (24 Dec 2026, index verified at these ledgers)
+## Audits transcribed (all verified 24 Dec 2026)
 
-| Metal | Latest audited fine metal | Current on-chain circulation | Coverage today | Tokens issued / (redeemed) since audit ledger |
+| Audit | Inventory date | Metal | Ledger cited | Audited fine metal | Kinesis stated tokens | Replay at that ledger (7 dp) | Agrees? | Coverage (4 dp) | Fine metal above tokens |
+|---|---|---|---:|---:|---:|---:|:---:|---:|---:|
+| October 2026 | 2026-10-26 | KAU | 46,115,280 | 2,741,630.092 g | 2,738,630.092 | 2,738,630.0924 | yes | **100.1095%** | +2,999.9996 g |
+| October 2026 | 2026-10-26 | KAG | 46,138,190 | 3,677,235.278 ozt | 3,672,140.447 | 3,672,140.4476 | **NO** | **100.1387%** | +5,094.8304 ozt |
+| April 2026 | 2026-04-20 | KAU | 43,137,668 | 2,567,133.466 g | 2,565,133.465 | 2,565,133.4648 | yes | 100.0780% | +2,000.0012 g |
+| April 2026 | 2026-04-20 | KAG | 43,174,022 | 3,688,827.985 ozt | 3,683,448.057 | 3,683,448.0566 | yes | 100.1461% | +5,379.9284 ozt |
+| October 2025 | 2025-10-17 | KAU | 40,147,667 | 2,393,328.835 g | 2,391,328.834 | 2,391,328.8342 | yes | 100.0836% | +2,000.0008 g |
+| October 2025 | 2025-10-17 | KAG | 40,186,308 | 3,729,719.331 ozt | 3,724,726.860 | 3,724,726.8596 | yes | 100.1340% | +4,992.4714 ozt |
+| April 2025 | 2025-04-16 | KAU | 37,189,876 | 1,510,101.495 g | 1,508,101.495 | 1,508,101.4952 | yes | 100.1326% | +1,999.9998 g |
+| April 2025 | 2025-04-16 | KAG | 37,227,501 | 3,700,707.704 ozt | 3,695,715.133 | 3,695,715.1326 | yes | 100.1351% | +4,992.5714 ozt |
+
+**Seven of eight** stated token figures agree at the printed precision. Coverage is audited fine metal ÷ the replayed tokens (not the printed figure). The small excess over 100% is consistent with Kinesis’s stated reserve bars being included in the audited totals.
+
+### The October 2026 KAG discrepancy (shown, not adjusted)
+
+The Kinesis letter prints KAG **3,672,140.447** at ledger 46,138,190. Our on-chain index replays **3,672,140.4476000** there. Rounding the replay to the letter’s three decimals gives `.448`, not `.447`; the exact difference is **−0.0006 KAG** (`stated − replay = -0.0006000`).
+
+We also queried the official Horizon node directly on 24 Dec 2026: `GET https://kag-mainnet.kinesisgroup.io/coin_in_circulation/ledger/46138190` returned `"circulation": "3672140.4476000"`. The replay is therefore consistent with official Horizon at seven decimals; the printed KAG figure is the outlier. (The KAU figure at ledger 46,115,280 is similarly consistent: Horizon returns `2738630.0924000`, which rounds to the printed `2,738,630.092`.)
+
+We do **not** change the printed figure or loosen the comparison. The site shows a top-level warning, a “Check mismatch” badge with the delta, and a watchdog alert; coverage uses the replay. `npm run backing:verify` exits non-zero for this finding by design (exit code **2** when the evidence hashes pass but stated figures disagree; exit code 1 for an evidence-hash/runtime failure) — it is a prompt to ask Kinesis to confirm or correct the letter, not evidence of missing metal (0.0006 KAG is 0.00000002% of the stated KAG figure). The previous version of this page listed April 2026 as latest and reported KAU 95.03% against today; both are superseded by this newly archived report.
+
+### Against today (24 Dec 2026; index verified through these ledgers)
+
+| Metal | Latest audited fine metal | Current on-chain circulation | Coverage today | Change in tokens since the audit ledger |
 |---|---:|---:|---:|---:|
-| KAU | 2,567,133.466 g | 2,701,485.8154 at ledger 46,881,340 | **95.03%** | **+136,352.3506 KAU** |
-| KAG | 3,688,827.985 ozt | 3,662,175.0396 at ledger 47,118,620 | **100.73%** | **−21,273.0170 KAG** (net redemptions) |
+| KAU | 2,741,630.092 g | 2,701,485.8154 at ledger 46,881,340 | **101.4860%** | **−37,144.2770 KAU** (net redemptions) |
+| KAG | 3,677,235.278 ozt | 3,662,175.0396 at ledger 47,118,620 | **100.4112%** | **−9,965.4080 KAG** (net redemptions) |
 
-**Read the KAU 95.03% carefully.** It is not evidence that 136,352 KAU of metal is missing. The April 2026 audit counted metal at the 20 April 2026 inventory; more KAU was issued on-chain after that audit ledger, and no later independent count was published at the time this was checked. The figure simply shows that the latest independently counted metal would not cover today's tokens if nothing else changed. A newer audit would be needed to test that.
-
-For KAG, circulation at the audit ledger was slightly above the audited fine metal once reserve bars are included; after net redemptions, the same audited metal covers today's smaller token count at 100.73%.
+Net redemptions since the audit ledgers mean the same audited metal covers today’s smaller token count at 101.49% / 100.41%. This still reuses audit-date metal, not a fresh count of today’s vaults; coverage can move with either metal or token changes.
 
 ## Dates on each audit
 
 | Audit | Inventory date | Attendance | Audit Reference Date (BV) | Kinesis letter | BV letter | BV ref |
 |---|---|---|---|---:|---:|---|
+| October 2026 | 2026-10-26 | 28 Oct – 3 Nov 2026 | 2026-10-28 | 2026-12-07 | 2026-12-03 | UKWPM-26-006820 |
 | April 2026 | 2026-04-20 | 21–24 Apr 2026 | 2026-04-21 | 2026-06-03 | 2026-05-28 | UKWPM-26-00788 |
 | October 2025 | 2025-10-17 | 21–23 Oct 2025 | 2025-10-21 | 2025-11-28 | 2025-11-25 | — |
 | April 2025 | 2025-04-16 | 21–24 Apr 2025 | 2025-04-21 | 2025-06-06 | 2025-06-03 | — |
 
-Kinesis compares token circulation at the inventory-report date and ledger; Bureau Veritas's Audit Reference Date is a few days later. Both are shown. The April 2026 report also states counts of items inspected (6,051 gold / 34,263 silver / 40,314 total), a sample of at least 5.0% of total weight, and 11 vault locations.
+Kinesis compares token circulation at the inventory-report date and ledger; Bureau Veritas’s Audit Reference Date can be a few days later. Both are shown.
 
 ## Evidence
 
-For each audit the official page images (JPEGs on kinesis.money) were downloaded; **page 1** (Kinesis CEO letter with token and metal figures) and **page 5** (Bureau Veritas summary of fine weights) are vendored locally:
+For each audit, page 1 (Kinesis letter / the company letter) and page 5 (Bureau Veritas description of activity) are vendored as local copies with SHA-256 pins in [`src/backing/audits.ts`](../src/backing/audits.ts):
 
-- `public/audit/2026-04/page-1.jpg`, `page-5.jpg`
-- `public/audit/2025-10/page-1.jpg`, `page-5.jpg`
-- `public/audit/2025-04/page-1.jpg`, `page-5.jpg`
+- `public/audit/2026-10/page-1.jpg` (`5f723a91227fd79a3b78a156c6cd4d58baa12afa7b6b7d5aeba5c37241f0d645`), `page-5.jpg` (`6234ae4e4c70bec1376557ddbd842ec03c97ba92feb03e5b64f9870f0fe0630d`)
+- `public/audit/2026-04/…` (page 1 `a41af8f6…`, page 5 `e0485961…`)
+- `public/audit/2025-10/…` (page 1 `5b39b472…`, page 5 `0e9fdbd0…`)
+- `public/audit/2025-04/…` (page 1 `d7f8dab1…`, page 5 `ffdcd17c…`)
 
-Each file's SHA-256 is pinned in [`src/backing/audits.ts`](../src/backing/audits.ts) alongside the exact quoted lines (`fineQuote`, `tokenQuote`) and official image URLs. `npm run backing:verify` checks:
+Full hashes, official image URLs and quotes are in the source and API response. The official October 2026 page images are `https://kinesis.money/wp-content/uploads/2026/12/KM-Audit-Oct-2026_page-0001.jpg` and `…page-0005.jpg`. The report has five pages; pages 2–4 (ABX letter, Bureau Veritas scope, item inventory) are linked from the official audit page but not vendored here. Where the page-5 text differs between reports, the exact excerpt is carried on the document (`document.quote`).
 
-1. every vendored page exists and its SHA-256 matches the pin;
-2. every replayed circulation at each cited ledger matches Kinesis's stated token figure at the printed precision (`statedAgreesWithReplay`);
-3. reports the coverage table and exits non-zero on any failure.
+`npm run backing:verify` checks that:
+
+1. every vendored page exists and its SHA-256 matches the pin (8 files);
+2. every replayed circulation at each cited ledger is reported and compared with the stated token figure at printed precision;
+3. the coverage table prints and the process exits non-zero on any evidence failure **or stated-token mismatch** (currently one: October 2026 KAG). Exit status is a finding flag, not a crash.
+
+## Archive watchdog
+
+`server/backing-watch.ts` polls the official archive `https://kinesis.money/audits/` and writes state to `.signal/backing-watch.json` (JSON, outside the supply database):
+
+- **What it watches** — dated `/audit-<month>-<year>/` links in page order, hashed into a SHA-256 fingerprint. It records a snapshot only on the first check (baseline) and whenever that fingerprint changes; snapshots hold observedAt, entries, added/removed links and fingerprint. No snapshot means no change.
+- **What it records daily** — after a check, one coverage observation per UTC day from the index: current circulation, `againstToday` coverage %, and token change since the audited ledger for KAU/KAG. A failed archive fetch never erases the last good archive or snapshots; it sets `lastError` / `consecutiveFailures`.
+- **Alerts** — computed on every read from state + current backing response:
+  - `archive-unreachable` — the last archive check failed;
+  - `watch-not-run` — no state yet;
+  - `archive-changed` — the latest changed snapshot added links;
+  - `archive-untranscribed` — the archive lists a **newer** dated audit than the newest one transcribed here (older untranscribed reports are deliberately ignored);
+  - `archive-missing-transcribed` — a transcribed audit is no longer linked;
+  - `stated-disagreement-<audit>-<metal>` — printed vs replayed token difference (currently `stated-disagreement-2026-10-KAG`);
+  - `coverage-<metal>` — latest audited metal ÷ today’s tokens is below the coverage floor (default 100%);
+  - `audit-stale` — days since the newest transcribed inventory date exceeds the stale threshold (default 200).
+- **What it does not do** — it never reads, OCRs or guesses figures from a new report. A new archive link produces an alert and a snapshot only; verify the new report by hand, add it to `src/backing/audits.ts`, run `npm run backing:verify`, and update the docs.
+
+Schedule and thresholds:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `BACKING_WATCH_DISABLED=1` | off | Do not poll the archive from the server process |
+| `BACKING_WATCH_INTERVAL_MS` | 21600000 (6 h) | Poll interval; minimum 60 s |
+| `BACKING_WATCH_STALE_DAYS` | 200 | Days after the newest transcribed **inventory date** before `audit-stale` |
+| `BACKING_WATCH_COVERAGE_FLOOR` | 100 | Percent floor for `coverage-<metal>` alerts (uses today’s tokens) |
+
+Commands/API:
 
 ```powershell
-npm run backing:verify            # needs the local index (.signal/signals.db) built by Supply Signals
+npm run backing:watch            # one pass, writes state; exit 1 only if the archive fetch failed
+npm run backing:watch -- --json  # print the full BackingWatchView
 ```
 
-The CLI prints audits newest-first and requires `SIGNAL_DATA_DIR`/default `.signal/signals.db` to contain events at or before every cited ledger. A fresh clone seeds or backfills the index first — see the README quick start. The browser page calls `GET /api/v1/backing` and shows the pinned SHA-256 values and links to each vendored page; the hash check itself is run by `npm run backing:verify` (and by the tests), not on every API request.
+`GET /api/v1/backing/watch` (public, CORS-enabled, same-origin state file read; no admin token) returns `BackingWatchView { generatedAt, archiveUrl, thresholds, state, alerts[], latestTranscribed, archiveMatchesTranscribed, untranscribedArchiveEntries, unlistedTranscribedAudits, archiveUrlReachable }`. `state` is null before the first run. The server returns 503 `watch_unavailable` when no watchdog is configured. The watchdog is displayed on `/backing.html` when the live API is used; the static build omits it (with a visible note).
 
-## API
+**State at verification (24 Dec 2026):** archive reachable; 14 dated audit links; newest listed October 2026; newest transcribed October 2026; one baseline snapshot; one coverage point (KAU 101.4860%, KAG 100.4112% against today); one active alert — the October 2026 KAG stated-figure disagreement. No stale or coverage-floor alert at defaults. Running the server in a later month will make the daily charts meaningful; the first point draws as a dot, not a fabricated trend.
 
-`GET /api/v1/backing` — public, CORS-enabled, no auth. Returns `BackingResponse`:
+## Permalinks and evidence links
 
-- `generatedAt`, `archiveUrl` (`https://kinesis.money/audits/`), `archiveCheckedAt` (`2026-12-24` — the latest audit listed then was April 2026);
-- `unitBasis { KAU, KAG, sourceUrl, quote }`;
-- `reports[]` newest first: audit metadata (`id`, `label`, `inventoryDate`, `attendance`, `auditReferenceDate`, `kinesisLetterDate`, `auditor`, `bvLetterDate`, `bvReportRef`, `reserveNote`, `vaultLocations?`, `sampledPct?`, `holdingsItems?`, `documents[]`, `auditPageUrl`) plus `results.KAU|KAG` with `fine`, `fineUnit`, `tokenUnitBasis`, `statedTokens`, `statedLedger`, `replayedTokens` (exact 7 decimals), `replayedAtLedger`, `replayedTimestamp`, `statedAgrees`, `coveragePct` (4 decimals), `headroomFine`, `tokenQuote`, `fineQuote`;
-- `latest { id, label, inventoryDate, againstToday: { KAU|KAG: { latestAuditId, label, inventoryDate, fine, fineUnit, currentCirculation, currentAsOfLedger, currentAsOfTimestamp, coveragePct, tokenChangeSinceAudit, note } } }`;
-- `notes { basis, limitations[] }`.
-
-The index query for each audit uses the last verified event at or before the cited ledger, ordered by the same canonical chain ordering as Supply Signals (`ledger <= statedLedger ORDER BY chain_key DESC LIMIT 1`). If the index does not reach a cited ledger, the request fails clearly rather than guessing coverage. Ledger numbers are part of the replayed event record; the replay is not copied from Kinesis's token figure (the stated figure is compared against it).
+`/backing.html` has section anchors `#latest`, `#watchdog`, `#history`, `#evidence`, `#limits` and a “Copy page link” button. Adding `?audit=2026-10#evidence` (or another transcribed id) opens that audit’s evidence `<details>` on load. Each evidence image links to its vendored copy, its official image, and carries the SHA-256 pin.
 
 ## Adding an audit
 
-1. Download the official report pages; copy page 1 (Kinesis letter) and the Bureau Veritas summary page under `public/audit/<id>/`.
-2. Add the audit entry to `src/backing/audits.ts` newest first: id/label, URL, inventory date, attendance, audit reference date, both letter dates, auditor, report reference, holdings/sample/vault notes, reserve-bar sentence, and for each metal the fine weight/unit, stated tokens + ledger, unit basis, and the **verbatim quotes** from pages 1/5 with page numbers. Pin each page's SHA-256 and official URL.
-3. Run `npm run backing:verify`. It will fail if your transcription disagrees with the vendored hash or if our replay does not agree with the stated token amount at the ledger.
-4. Update `archiveCheckedAt`/the notes only when you have actually re-checked the archive. If a new audit's ledger is beyond the local index, sync/backfill first.
-
-Keep quotes literal (including en dashes as printed where relevant) and the fine units explicit. Do not silently change a stated figure to make a replay agree — a disagreement is a finding to show.
+1. Download the official report pages; copy page 1 and the relevant Bureau Veritas summary page under `public/audit/<id>/`.
+2. Add an entry to `src/backing/audits.ts` newest first with dates, auditor, report ref, holdings/sample/vault notes, reserve note, per-metal fine weight/unit, stated tokens + ledger, and verbatim quotes (page numbers, official URLs, SHA-256 pins). Optional `documents[].quote` carries a page-specific excerpt.
+3. Run `npm run backing:verify`; it must show the evidence hashes matching. A stated-token mismatch is reported as a finding, not hidden — investigate (for example query the official `/coin_in_circulation/ledger/{n}` as above) and report it.
+4. Update archive metadata, docs and screenshots. The watchdog only detects archive changes; it does not write this transcription.
 
 ## Limitations
 
-- **Point-in-time metal.** Bureau Veritas reported weights at the inventory/audit dates. They are not a live vault balance. "Against today" divides that latest audited metal by today's tokens and is not an audit.
-- **Reserve bars included.** Kinesis states the audited totals include 2 × 1 kg 9999 gold bars and 5 × ~1000 ozt 999 silver bars held as reserve, which explains coverage slightly above 100% at the audit ledgers.
-- **Not verified here:** that every vault, bar, insurance policy or redemption claim is valid; that non-core addresses are truly external; or bar-level inventory completeness. Bureau Veritas weighed a sample (at least 5% of total weight in April 2026) and compared records; bar-level lists are not in the transcribed pages.
-- **Transcription risk.** Figures are typed from official page images; the exact quotes, image links and SHA-256 values are shown so anyone can check. Report any discrepancy against the official page.
-- **Archive only through April 2026** at the checked date; later audits are not included. Coverage at today's tokens is only as current as the index's verified head, which the API reports.
-- **Unit basis** relies on Kinesis's stated 1 KAU = 1 g fine gold / 1 KAG = 1 ozt fine silver; a change to that basis would invalidate direct 1:1 coverage comparison.
+- **Point-in-time metal.** Bureau Veritas reported weights at the inventory/audit dates; they are not a live vault balance. “Against today” reuses audit-date metal with current tokens and is not an audit.
+- **Reserve bars included.** Kinesis says the audited totals include reserve bars (October 2026: 3 × 1 kg 9999 gold + 5 × ~1000 ozt 999 silver; earlier reports: 2 gold + 5 silver), explaining coverage slightly above 100% at the audit ledgers.
+- **Not verified here:** that every vault, bar, insurance policy or redemption claim is valid; that non-core addresses are external; bar-level inventory completeness; pages not transcribed. Bureau Veritas weighed a sample of over 5.0% of total weight in October 2026; bar-level lists are not in the transcribed pages.
+- **Transcription risk / mismatch.** Figures are typed from official page images; exact quotes, image links and SHA-256 values are shown. One printed KAG figure currently disagrees with official Horizon and our replay; it is flagged, not corrected, and awaits Kinesis’s clarification.
+- **Archive only through October 2026** at the checked date; later audits are not included. The watchdog is an in-process scheduled poll (single process per state directory), not an external paging service; it only alerts in the API/UI/log.
+- **Unit basis** relies on Kinesis’s stated 1 KAU = 1 g fine gold / 1 KAG = 1 ozt fine silver; a change to that basis would invalidate direct 1:1 comparison.
 
 ## Tests
 
-`tests/backing.test.ts` covers the comparison helpers (precision-aware agreement, exact coverage/headroom), vendored-evidence hashes (6 files), a synthetic index at the cited ledgers, mismatch detection, the today comparison, refusal when the index cannot reach a ledger, the public API (including CORS) and address-registry 503 behaviour. Scheduled fixture page images are served from `public/audit/`; `tests/backing-fixture.ts` holds the shared synthetic index.
+`tests/backing.test.ts` (7) covers precision-aware agreement, exact coverage/headroom, eight evidence hash checks, committed October 2026 data and mismatch, synthetic index at every cited ledger and today, negative headroom, refusal when the index cannot reach a ledger, the public API and registry CORS/503 cases. `tests/backing-watch.test.ts` (7) covers archive parsing/fingerprint, baseline → unchanged → changed → failed fetch lifecycle, coverage points, alert ids/messages for mismatch, untranscribed archive entries, stale and coverage-floor thresholds, threshold env parsing, and `/api/v1/backing/watch` CORS/OPTIONS/405/503. All unit tests use fake archives and synthetic indexes; no network.

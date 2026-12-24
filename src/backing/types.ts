@@ -30,6 +30,8 @@ export interface BackingDocumentPage {
   /** Official page image URL from kinesis.money. */
   officialUrl: string;
   sha256: string;
+  /** Optional verbatim excerpt printed on this page (shown under the thumbnail). */
+  quote?: string;
 }
 
 export interface BackingAudit {
@@ -64,6 +66,8 @@ export interface BackingMetalResult {
   replayedTimestamp: string;
   /** True when the replayed amount agrees with the stated token figure at its printed precision. */
   statedAgrees: boolean;
+  /** Stated tokens minus the seven-decimal replay, signed (for example "-0.0006000" when the letter prints lower). */
+  statedDelta: string;
   /** Audited fine metal divided by replayed tokens at the inventory ledger, percent with 4 decimals. */
   coveragePct: string;
   /** Audited fine metal minus tokens at the ledger (positive = metal above token count). */
@@ -110,4 +114,68 @@ export interface BackingResponse {
     basis: string;
     limitations: string[];
   };
+}
+
+// ---------------------------------------------------------------------------
+// Archive watchdog (GET /api/v1/backing/watch)
+// ---------------------------------------------------------------------------
+
+export interface BackingArchiveEntry {
+  slug: string;
+  label: string;
+  url: string;
+}
+
+export interface BackingArchiveSnapshot {
+  observedAt: string;
+  fingerprint: string;
+  change: 'baseline' | 'changed';
+  entries: BackingArchiveEntry[];
+  added: BackingArchiveEntry[];
+  removed: BackingArchiveEntry[];
+}
+
+export interface BackingCoveragePoint {
+  date: string;
+  generatedAt: string;
+  KAU: { currentCirculation: string; coveragePct: string; tokenChangeSinceAudit: string };
+  KAG: { currentCirculation: string; coveragePct: string; tokenChangeSinceAudit: string };
+}
+
+export interface BackingWatchState {
+  version: 1;
+  archiveUrl: string;
+  firstCheckedAt: string | null;
+  lastAttemptAt: string | null;
+  lastCheckedAt: string | null;
+  lastSuccessAt: string | null;
+  lastError: string | null;
+  lastCoverageError: string | null;
+  consecutiveFailures: number;
+  checks: number;
+  failures: number;
+  archive: { fingerprint: string; entries: BackingArchiveEntry[]; latest: BackingArchiveEntry | null } | null;
+  snapshots: BackingArchiveSnapshot[];
+  coverageHistory: BackingCoveragePoint[];
+}
+
+export interface BackingWatchAlert {
+  id: string;
+  severity: 'info' | 'warning' | 'critical';
+  title: string;
+  message: string;
+}
+
+export interface BackingWatchView {
+  generatedAt: string;
+  archiveUrl: string;
+  thresholds: { staleAfterDays: number; coverageFloorPct: number };
+  state: BackingWatchState | null;
+  alerts: BackingWatchAlert[];
+  latestTranscribed: { id: string; label: string; inventoryDate: string; auditReferenceDate: string } | null;
+  /** True when the newest entry on the archive is the newest transcribed audit. Null when the archive has not been checked. */
+  archiveMatchesTranscribed: boolean | null;
+  untranscribedArchiveEntries: BackingArchiveEntry[];
+  unlistedTranscribedAudits: Array<{ id: string; label: string }>;
+  archiveUrlReachable: boolean | null;
 }

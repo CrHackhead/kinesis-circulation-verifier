@@ -1,8 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { classifyAddressInput, normalizePublicKey } from '../domain/strkey';
-import type { AddressLookupResponse, RegistryResponse } from '../registry/types';
+import { lookupInVerifiedRegistry, verifyRegistryInBrowser } from '../registry/browser';
+import type { AddressLookupResponse, RegistryPayload, RegistryResponse } from '../registry/types';
 import { ToolShell } from '../tools/ToolShell';
+
+const STATIC_MODE = import.meta.env.VITE_STATIC_TRUST === 'true';
+const VERIFIED_WHERE = STATIC_MODE ? 'verified in this browser with WebCrypto' : 'verified by this server';
 
 const ROLE_TONE: Record<string, string> = {
   root: 'is-navy',
@@ -33,14 +37,28 @@ export default function AddressCheckApp() {
   const [localError, setLocalError] = useState<{ tone: 'danger' | 'warning'; message: string } | null>(null);
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [verifiedPayload, setVerifiedPayload] = useState<RegistryPayload | null>(null);
+  const [copied, setCopied] = useState(false);
+  const autoRanRef = useRef(false);
 
   useEffect(() => {
     const controller = new AbortController();
     void (async () => {
       try {
-        const response = await fetch('/api/v1/addresses', { signal: controller.signal, headers: { Accept: 'application/json' } });
-        if (!response.ok) throw new Error(await readError(response));
-        setRegistry((await response.json()) as RegistryResponse);
+        if (STATIC_MODE) {
+          const url = new URL('./data/address-check.json', window.location.href).toString();
+          const response = await fetch(url, { signal: controller.signal, headers: { Accept: 'application/json' } });
+          if (!response.ok) throw new Error(`The static registry snapshot could not be loaded (HTTP ${response.status}).`);
+          const wrapper = (await response.json()) as RegistryResponse;
+          const verified = await verifyRegistryInBrowser(wrapper);
+          if (controller.signal.aborted) return;
+          setRegistry(wrapper);
+          setVerifiedPayload(verified.payload);
+        } else {
+          const response = await fetch('/api/v1/addresses', { signal: controller.signal, headers: { Accept: 'application/json' } });
+          if (!response.ok) throw new Error(await readError(response));
+          setRegistry((await response.json()) as RegistryResponse);
+        }
       } catch (error) {
         if (!controller.signal.aborted) setRegistryError(errorText(error));
       }
@@ -48,7 +66,7 @@ export default function AddressCheckApp() {
     return () => controller.abort();
   }, []);
 
-  async function check(raw: string): Promise<void> {
+  async function check(raw: string, updateUrl = true): Promise<void> {
     setResult(null);
     setLookupError(null);
     setLocalError(null);
@@ -77,15 +95,38 @@ export default function AddressCheckApp() {
     }
     setLoading(true);
     try {
-      const response = await fetch(`/api/v1/addresses/${encodeURIComponent(address)}`, { headers: { Accept: 'application/json' } });
-      if (!response.ok) throw new Error(await readError(response));
-      setResult((await response.json()) as AddressLookupResponse);
+      let lookup: AddressLookupResponse;
+      if (STATIC_MODE) {
+        if (!registry || !verifiedPayload) throw new Error('The signed registry is not loaded and verified yet. Try again in a moment.');
+        lookup = lookupInVerifiedRegistry(registry, verifiedPayload, address);
+      } else {
+        const response = await fetch(`/api/v1/addresses/${encodeURIComponent(address)}`, { headers: { Accept: 'application/json' } });
+        if (!response.ok) throw new Error(await readError(response));
+        lookup = (await response.json()) as AddressLookupResponse;
+      }
+      setResult(lookup);
+      if (updateUrl) {
+        // Stable permalink: only a validated public address is placed in the URL. Never a secret-shaped input.
+        window.history.replaceState(null, '', `${window.location.pathname}?address=${encodeURIComponent(address)}${window.location.hash}`);
+      }
     } catch (error) {
       setLookupError(errorText(error));
     } finally {
       setLoading(false);
     }
   }
+
+  useEffect(() => {
+    if (autoRanRef.current || !registry) return;
+    if (STATIC_MODE && !verifiedPayload) return;
+    autoRanRef.current = true;
+    const addressParam = new URLSearchParams(window.location.search).get('address');
+    if (!addressParam) return;
+    setQuery(addressParam);
+    void check(addressParam, false);
+    // check() is intentionally read from this render, once the registry is verified.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [registry, verifiedPayload]);
 
   function onSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
@@ -99,6 +140,16 @@ export default function AddressCheckApp() {
     void check(entry.address);
   }
 
+  async function copyLink(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2_500);
+    } catch {
+      setCopied(false);
+    }
+  }
+
   return (
     <ToolShell
       primary="ADDRESS"
@@ -107,15 +158,24 @@ export default function AddressCheckApp() {
       title="Address Check"
       subtitle="Paste a Kinesis public address to see whether it is one of the eight pinned protocol accounts — and to get a plain reminder that knowing an address is not the same as it being safe to pay."
     >
+      {STATIC_MODE ? (
+        <p className="trust-notice is-warning" role="note">
+          <strong>Static build.</strong> The signed registry snapshot travels with this page and is verified in your browser with WebCrypto Ed25519;
+          lookups run locally. No server is required. The trust anchor is the public key bundled with this copy, so serve it from a host you trust —
+          or pin the fingerprint from the repository out of band.
+        </p>
+      ) : null}
       <section className="box trust-panel" aria-labelledby="address-form-title">
         <p className="panel-eyebrow">Check an address</p>
         <h2 id="address-form-title" className="panel-title">
           Is this a known Kinesis core account?
         </h2>
         <p className="trust-lede">
-          Paste a public address (<code>G…</code>). It is validated locally first — checksum, length and prefix. Only a
-          valid public address is sent to this site&apos;s lookup API. Secret seeds (<code>S…</code>) are refused in your
-          browser and are never transmitted.
+          Paste a public address (<code>G…</code>). It is validated locally first — checksum, length and prefix.{' '}
+          {STATIC_MODE
+            ? 'This static build sends nothing to a server: the signed registry is verified here and lookups run in your browser.'
+            : "Only a valid public address is sent to this site's lookup API."}{' '}
+          Secret seeds (<code>S…</code>) are refused in your browser and are never transmitted.
         </p>
         <form className="addr-form" onSubmit={onSubmit} noValidate>
           <label className="sr-only" htmlFor="address-input">
@@ -197,8 +257,14 @@ export default function AddressCheckApp() {
           )}
           {result.entries.length > 0 ? <p className="verdict-notice">{result.notice}</p> : null}
           <p className="verdict-meta">
-            Registry key <code>{result.registry.keyId}</code> · verified by this server · generated{' '}
+            Registry key <code>{result.registry.keyId}</code> · {VERIFIED_WHERE} · generated{' '}
             {result.registry.generatedAt.slice(0, 10)}
+          </p>
+          <p className="verdict-links">
+            <button type="button" className="button is-small is-white trust-button-secondary" onClick={() => void copyLink()}>
+              {copied ? 'Link copied' : 'Copy link to this result'}
+            </button>
+            <span>Only the validated address is put in the page URL, so the link is shareable. A secret key is never put in a URL.</span>
           </p>
         </section>
       ) : null}
@@ -212,7 +278,7 @@ export default function AddressCheckApp() {
             </h2>
           </div>
           {registry ? (
-            <span className="trust-badge is-ok">Ed25519 signature verified</span>
+            <span className="trust-badge is-ok">{STATIC_MODE ? 'Ed25519 verified in your browser' : 'Ed25519 signature verified'}</span>
           ) : registryError ? (
             <span className="trust-badge is-danger">Registry unavailable</span>
           ) : (
@@ -222,8 +288,8 @@ export default function AddressCheckApp() {
 
         {registryError ? (
           <p className="trust-notice is-danger" role="alert">
-            The signed registry could not be loaded: {registryError}. Address lookup is unavailable until the API server
-            is running with its registry files.
+            The signed registry could not be loaded: {registryError}. Address lookup is unavailable until{' '}
+            {STATIC_MODE ? 'the static registry snapshot is present and passes in-browser signature verification.' : 'the API server is running with its registry files.'}
           </p>
         ) : null}
 
@@ -231,8 +297,10 @@ export default function AddressCheckApp() {
           <>
             <p className="trust-lede">
               Derived from the same four pinned Kinesis accounting accounts per metal that the Circulation Verifier uses
-              (Root, Emission, Hot Wallet, Fee Pool). The list is signed with an Ed25519 key; the server verifies the
-              signature and the pinned-address rules before answering any lookup.
+              (Root, Emission, Hot Wallet, Fee Pool). The list is signed with an Ed25519 key;{' '}
+              {STATIC_MODE
+                ? 'your browser verifies the signature and the pinned-address rules before answering any lookup.'
+                : 'the server verifies the signature and the pinned-address rules before answering any lookup.'}
             </p>
             <div className="trust-scroll">
               <table className="trust-table registry-table">

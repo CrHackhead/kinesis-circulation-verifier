@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Embed verification badges · Circulation Verifier</title>
+    <meta name="description" content="Embeddable snapshots of Kinesis backing coverage and the signed community address registry, with timestamps and links to the evidence." />
+    <style>
+      :root { color-scheme: light; }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: #f4f7fa; color: #1c2e3f; font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif; line-height: 1.65; }
+      .wrap { max-width: 940px; margin: 0 auto; padding: 28px 20px 44px; }
+      header { background: #0d1d2c; color: #fff; padding: 26px 0; }
+      header .wrap { padding-top: 0; padding-bottom: 0; }
+      .eyebrow { margin: 0 0 4px; color: #9fb6c9; font-size: 11px; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; }
+      h1 { margin: 0 0 6px; font-size: clamp(1.55rem, 3vw, 2rem); letter-spacing: -.02em; line-height: 1.2; }
+      header p { margin: 0; color: #c2d1de; max-width: 760px; font-size: 14px; }
+      h2 { margin: 0 0 5px; font-size: 1.08rem; letter-spacing: -.01em; }
+      .card { background: #fff; border: 1px solid #dce5ed; border-radius: 10px; padding: 19px 20px 17px; margin-top: 17px; }
+      .card p { margin: 0 0 12px; font-size: 13.5px; color: #516477; }
+      .grid { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+      pre { margin: 12px 0 0; padding: 11px 13px; border-radius: 7px; background: #0d1d2c; color: #e6eef6; overflow-x: auto; font: 12px/1.65 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; }
+      code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      p code { background: #eef2f6; padding: 1px 4px; border-radius: 3px; font-size: 12px; }
+      .note { margin-top: 12px; padding: 10px 12px; border-left: 3px solid #c9952b; background: #fcf8ee; font-size: 12.5px; color: #6f5119; }
+      footer { margin-top: 24px; color: #677a8c; font-size: 12px; }
+      a { color: #145b8a; font-weight: 600; }
+      .back { display: inline-block; margin-top: 14px; font-size: 13px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <p class="eyebrow">Circulation Verifier · embed &amp; share</p>
+        <h1>Verification badges for your own page</h1>
+        <p>Small, read-only snapshots you can embed next to an article, dashboard or community post. Each badge carries a dated timestamp and links back to the evidence. Independent community project — not affiliated with or endorsed by Kinesis.</p>
+      </div>
+    </header>
+    <main class="wrap">
+      <section class="card">
+        <h2>Backing badge — both metals</h2>
+        <p>Shows the latest transcribed audit’s coverage at its inventory ledger and how that metal compares with today’s on-chain tokens. If a printed token figure disagrees with the replay, the badge says so.</p>
+        <div class="grid">
+          <div data-kinesis-trust="backing"></div>
+          <div style="flex:1 1 320px">
+            <pre><code>&lt;div data-kinesis-trust="backing"&gt;&lt;/div&gt;
+&lt;script src="https://your-host/embed.js" defer&gt;&lt;/script&gt;</code></pre>
+          </div>
+        </div>
+        <p class="note">The coverage numbers are a dated snapshot generated from this project’s on-chain index and transcribed audit letters. They are not a live vault balance or a new audit. “Against today’s tokens” compares point-in-time audited metal with current circulation.</p>
+      </section>
+
+      <section class="card">
+        <h2>Backing badge — one metal</h2>
+        <p>Add <code>data-metal="KAU"</code> or <code>data-metal="KAG"</code> for a single-metal badge.</p>
+        <div class="grid">
+          <div data-kinesis-trust="backing" data-metal="KAU"></div>
+          <div data-kinesis-trust="backing" data-metal="KAG"></div>
+        </div>
+        <pre><code>&lt;div data-kinesis-trust="backing" data-metal="KAU"&gt;&lt;/div&gt;
+&lt;div data-kinesis-trust="backing" data-metal="KAG"&gt;&lt;/div&gt;
+&lt;script src="https://your-host/embed.js" defer&gt;&lt;/script&gt;</code></pre>
+      </section>
+
+      <section class="card">
+        <h2>Signed address-registry badge</h2>
+        <p>The visitor’s browser verifies the registry’s Ed25519 signature before the badge claims it is signed. The badge shows the key ID, account count and snapshot timestamp; it is a pointer to the checker, not a payment approval.</p>
+        <div class="grid">
+          <div data-kinesis-trust="registry"></div>
+          <div style="flex:1 1 320px">
+            <pre><code>&lt;div data-kinesis-trust="registry"&gt;&lt;/div&gt;
+&lt;script src="https://your-host/embed.js" defer&gt;&lt;/script&gt;</code></pre>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Hosting notes</h2>
+        <p>
+          Copy <code>embed.js</code> to the same host as the tool pages, or use <code>https://your-host/embed.js</code>. The script derives the
+          data origin from its own <code>src</code>: on the live server it reads <code>/api/v1/backing</code> and <code>/api/v1/addresses</code>
+          (both allow cross-origin reads); on the static build it falls back to <code>/data/backing.json</code> and <code>/data/address-check.json</code>.
+          Badges render inside a shadow root, so the host page’s CSS does not leak in. Call <code>window.KinesisTrustBadges.render()</code> again
+          after adding placeholders dynamically.
+        </p>
+        <p>
+          Timestamps are snapshot generation times in UTC, not the time the audit was published. The static build contains a dated backing snapshot and
+          the signed registry snapshot bundled with the copy — it does not re-run the on-chain replay in the browser. Pin the registry fingerprint from
+          the repository out of band if you need a stronger trust anchor than the host serving the script.
+        </p>
+        <p class="note">Embedding does not grant any endorsement. Keep the “independent” label and the link to the evidence with the badge.</p>
+        <p><a href="./backing.html">Backing — Verify</a> · <a href="./address-check.html">Address Check</a> · <a href="./tools.html">All tools</a></p>
+      </section>
+      <footer>No cookies, no analytics, no tracking. Badge requests go only to the host serving embed.js and its data.</footer>
+    </main>
+    <script src="./embed.js"></script>
+  </body>
+</html>

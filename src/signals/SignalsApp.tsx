@@ -76,8 +76,20 @@ function feedUrl(filter: FeedFilter, limit = PAGE_SIZE): string {
   return `/api/v1/events?${params.toString()}`;
 }
 
+/** Deep links from Payment Trace: /signals.html?metal=KAU&kind=mint preselects the feed filters. */
+function initialFilterFromUrl(): FeedFilter {
+  if (typeof window === 'undefined') return { metal: 'ALL', kind: 'all' };
+  const params = new URLSearchParams(window.location.search);
+  const metal = params.get('metal');
+  const kind = params.get('kind');
+  return {
+    metal: metal === 'KAU' || metal === 'KAG' ? metal : 'ALL',
+    kind: kind === 'mint' || kind === 'redemption' ? kind : 'all',
+  };
+}
+
 function useSupplySignals() {
-  const [filter, setFilter] = useState<FeedFilter>({ metal: 'ALL', kind: 'all' });
+  const [filter, setFilter] = useState<FeedFilter>(initialFilterFromUrl);
   const [supply, setSupply] = useState<SupplyResponse | null>(null);
   const [supplyError, setSupplyError] = useState<string | null>(null);
   const [events, setEvents] = useState<SignalEvent[]>([]);

@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react';
 import { BrandMark, IconShield } from '../components/Icons';
 
+/** Static trust build: only the tools hub, Address Check and Backing Verify exist; links are relative. */
+const STATIC_MODE = import.meta.env.VITE_STATIC_TRUST === 'true';
+
 interface ToolShellProps {
   primary: string;
   secondary: string;
@@ -20,7 +23,7 @@ export function ToolShell({ primary, secondary, kicker, title, subtitle, childre
     <div className="site-shell tool-shell">
       <header className="site-header">
         <div className="container header-inner">
-          <a className="brand-button tool-brand" href="/" aria-label="Circulation Verifier home">
+          <a className="brand-button tool-brand" href={STATIC_MODE ? './tools.html' : '/'} aria-label="Circulation Verifier home">
             <BrandMark size={34} />
             <span className="brand-wordmark">
               <span className="brand-primary">{primary}</span>
@@ -37,7 +40,7 @@ export function ToolShell({ primary, secondary, kicker, title, subtitle, childre
               <IconShield size={14} />
               Read-only
             </span>
-            <a className="signals-link" href="/tools.html">
+            <a className="signals-link" href={STATIC_MODE ? './tools.html' : '/tools.html'}>
               <span className="signals-link-long">All tools</span>
               <span className="signals-link-short">Tools</span>
               <span aria-hidden="true">→</span>
@@ -64,9 +67,19 @@ export function ToolShell({ primary, secondary, kicker, title, subtitle, childre
             affiliated with or endorsed by Kinesis. No wallet connection, cookies or analytics.
           </p>
           <p>
-            <a href="/">Circulation Verifier</a> · <a href="/signals.html">Supply Signals</a> ·{' '}
-            <a href="/address-check.html">Address Check</a> · <a href="/statements.html">Yield Receipts</a> ·{' '}
-            <a href="/backing.html">Backing Verify</a> · <a href="/tools.html">All tools</a>
+            {STATIC_MODE ? (
+              <>
+                <a href="./tools.html">Static trust tools</a> · <a href="./address-check.html">Address Check</a> ·{' '}
+                <a href="./backing.html">Backing Verify</a> · <a href="./embed-demo.html">Embed badges</a>
+              </>
+            ) : (
+              <>
+                <a href="/">Circulation Verifier</a> · <a href="/signals.html">Supply Signals</a> ·{' '}
+                <a href="/payment-trace.html">Payment Trace</a> · <a href="/address-check.html">Address Check</a> ·{' '}
+                <a href="/statements.html">Yield Receipts</a> · <a href="/backing.html">Backing Verify</a> ·{' '}
+                <a href="/tools.html">All tools</a>
+              </>
+            )}
           </p>
         </div>
       </footer>

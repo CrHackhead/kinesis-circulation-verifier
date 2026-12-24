@@ -9,7 +9,9 @@ import { METALS, type Metal } from '../../src/domain/accounts';
 import type { DailyResponse, EventKind, EventsPage } from '../../src/signals/types';
 import { lookupAddress, toRegistryResponse, type LoadedRegistry } from '../registry';
 import { buildBackingResponse } from '../backing';
+import { loadBackingWatchView } from '../backing-watch';
 import { buildStatementReport } from '../statements/service';
+import { PaymentTraceError, PaymentTraceService } from '../payment-trace';
 import { SERVICE_NAME, SERVICE_VERSION, type SignalDb } from './db';
 import { SignalInputError } from './errors';
 import { decodeCursor, getDailyResponse, getSupplyResponse, listDailyDays, queryEvents } from './queries';
@@ -33,6 +35,21 @@ export interface SignalApiConfig {
   statementFetch?: typeof fetch;
   /** Set false (SIGNAL_DISABLE_STATEMENTS=1) on public deployments to refuse key-signing requests. */
   enableStatements?: boolean;
+  /** State file + thresholds for the optional audit-archive watchdog view. */
+  backingWatch?: { stateFile: string; staleAfterDays?: number; coverageFloorPct?: number };
+  /** Injectable Payment Trace service (tests pass fixtures + generous limits). */
+  paymentTrace?: PaymentTraceService;
+}
+
+const lazyPaymentTrace = new WeakMap<SignalApiConfig, PaymentTraceService>();
+function paymentTraceServiceFor(config: SignalApiConfig): PaymentTraceService {
+  if (config.paymentTrace) return config.paymentTrace;
+  let service = lazyPaymentTrace.get(config);
+  if (!service) {
+    service = new PaymentTraceService({ now: config.now });
+    lazyPaymentTrace.set(config, service);
+  }
+  return service;
 }
 
 const MAX_DAY_RANGE = 3661; // ten years including leap days
@@ -44,11 +61,17 @@ const PUBLIC_PATHS = new Set([
   '/api/v1/events',
   '/api/v1/addresses',
   '/api/v1/backing',
+  '/api/v1/backing/watch',
+  '/api/v1/payment-trace',
   '/healthz',
 ]);
 
 function isPublicPath(pathname: string): boolean {
-  return PUBLIC_PATHS.has(pathname) || /^\/api\/v1\/addresses\/[^/]+$/.test(pathname);
+  return (
+    PUBLIC_PATHS.has(pathname) ||
+    /^\/api\/v1\/addresses\/[^/]+$/.test(pathname) ||
+    /^\/api\/v1\/payment-trace\/(tx|address)\/[^/]+$/.test(pathname)
+  );
 }
 
 function securityHeaders(): Record<string, string> {
@@ -240,6 +263,9 @@ function discoveryDocument(now: Date): Record<string, unknown> {
       { method: 'GET', path: '/api/v1/addresses', description: 'Signed community registry of the eight Kinesis core protocol accounts, with public key and metadata.' },
       { method: 'GET', path: '/api/v1/addresses/{address}', description: 'Check a Kinesis G-address against the core-account registry. Absence is reported as not in the registry, not as a safety verdict.' },
       { method: 'GET', path: '/api/v1/backing', description: 'Audited fine-metal weights versus on-chain KAU/KAG circulation at each inventory ledger, with coverage history and evidence quotes.' },
+      { method: 'GET', path: '/api/v1/backing/watch', description: 'Audit-archive watchdog: dated archive snapshots, daily coverage observations, staleness/coverage/mismatch alerts and configured thresholds.' },
+      { method: 'GET', path: '/api/v1/payment-trace/tx/{hash}', description: 'Explain a Stellar transaction hash on the KAU/KAG networks: native KAU/KAG movements, memo, and which operations qualify as supply mints/redemptions. Public data only; cached and rate-limited.' },
+      { method: 'GET', path: '/api/v1/payment-trace/address/{address}', description: 'Latest public KAU/KAG native movements for a G-address on both Kinesis networks; not a balance or proof that Kinesis credited a deposit.' },
       { method: 'POST', path: '/api/v1/statements/report', description: 'Local-first read-only yield receipts: monthly yield vs average balance, eligibility self-check, daily value history (live API keys or demo data). Not CORS-enabled; keys are not stored.' },
     ],
   };
@@ -389,6 +415,26 @@ async function routeRequest(
     return;
   }
 
+  if (pathname === '/api/v1/backing/watch') {
+    if (method !== 'GET' && method !== 'HEAD') {
+      emptyHeaders(res, 405, 'GET, HEAD', publicRead, 'method_not_allowed', 'Method not allowed.');
+      return;
+    }
+    if (!config.backingWatch) {
+      sendError(res, 503, 'watch_unavailable', 'The audit-archive watchdog is not configured on this server.', { publicRead });
+      return;
+    }
+    const view = loadBackingWatchView({
+      stateFile: config.backingWatch.stateFile,
+      db: config.db,
+      now: now(),
+      staleAfterDays: config.backingWatch.staleAfterDays,
+      coverageFloorPct: config.backingWatch.coverageFloorPct,
+    });
+    sendJson(res, 200, view, { publicRead, head });
+    return;
+  }
+
   if (pathname === '/api/v1/statements/report') {
     if (config.enableStatements === false) {
       sendError(res, 503, 'statements_disabled', 'Yield Receipts is disabled on this server (SIGNAL_DISABLE_STATEMENTS=1). The key-signing endpoint is intended for local, first-party use.');
@@ -401,6 +447,39 @@ async function routeRequest(
     const body = await readJsonBody(req);
     const report = await buildStatementReport(body, { fetchImpl: config.statementFetch, now: config.now });
     sendJson(res, 200, report);
+    return;
+  }
+
+  const traceMatch = /^\/api\/v1\/payment-trace\/(tx|address)\/([^/]+)$/.exec(pathname);
+  if (traceMatch) {
+    if (method !== 'GET' && method !== 'HEAD') {
+      emptyHeaders(res, 405, 'GET, HEAD', publicRead, 'method_not_allowed', 'Method not allowed.');
+      return;
+    }
+    let input: string;
+    try {
+      input = decodeURIComponent(traceMatch[2] ?? '');
+    } catch {
+      throw new PaymentTraceError('Malformed value in the Payment Trace path.', 400, 'invalid_request');
+    }
+    const service = paymentTraceServiceFor(config);
+    service.checkRateLimit(req.socket.remoteAddress ?? 'unknown');
+    if (traceMatch[1] === 'tx') {
+      const result = await service.lookupTransaction(input);
+      sendJson(res, 200, result, { publicRead, head });
+      return;
+    }
+    const limitParam = url.searchParams.get('limit');
+    let limit: number | undefined;
+    if (limitParam !== null) {
+      if (!/^\d{1,3}$/.test(limitParam)) {
+        throw new PaymentTraceError('limit must be an integer between 1 and 50.', 400, 'invalid_request');
+      }
+      limit = Number(limitParam);
+    }
+    const cursor = url.searchParams.get('cursor') ?? undefined;
+    const result = await service.lookupAddress(input, { limit, cursor });
+    sendJson(res, 200, result, { publicRead, head });
     return;
   }
 
@@ -487,7 +566,12 @@ export async function handleSignalApi(
     }
     const normalized = rawPathname.length > 1 && rawPathname.endsWith('/') ? rawPathname.slice(0, -1) : rawPathname;
     const publicRead = isPublicPath(normalized);
-    if (error instanceof SignalInputError) {
+    if (error instanceof PaymentTraceError) {
+      sendError(res, error.status, error.code, error.message, {
+        publicRead,
+        headers: error.retryAfterSeconds !== undefined ? { 'Retry-After': String(error.retryAfterSeconds) } : undefined,
+      });
+    } else if (error instanceof SignalInputError) {
       const code =
         error.status === 404
           ? 'not_found'

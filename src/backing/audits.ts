@@ -1,6 +1,7 @@
 /**
- * Curated evidence from the three most recent Kinesis audits published on
- * kinesis.money (audit archive checked 24 December 2026).
+ * Curated evidence from the four most recent Kinesis audits published on
+ * kinesis.money (audit archive checked 24 December 2026; the October 2026
+ * report, lettered 7 December 2026, was picked up by the archive check).
  *
  * Every figure below is a transcription from the official report page images
  * vendored under public/audit/<id>/page-{1,5}.jpg (sha256 pinned in documents).
@@ -23,7 +24,86 @@ const RESERVE_NOTE =
 const RESERVE_PAGE_QUOTE =
   'It should be noted that Kinesis carries an additional 2 x 1kg 9999 gold bars and 5 x ~1000ozt 999 silver bars as reserve, which is reflected in the total metal holdings.';
 
+const RESERVE_NOTE_OCT_2026 =
+  'Kinesis states that it carries an additional 3 × 1 kg 9999 gold bars and 5 × ~1000 ozt 999 silver bars as reserve, and that these are reflected in the total metal holdings.';
+
 export const BACKING_AUDITS: BackingAudit[] = [
+  {
+    id: '2026-10',
+    label: 'October 2026',
+    auditPageUrl: 'https://kinesis.money/audit-october-2026/',
+    inventoryDate: '2026-10-26',
+    attendance: '28 October – 3 November 2026',
+    auditReferenceDate: '2026-10-28',
+    kinesisLetterDate: '2026-12-07',
+    auditor: 'Bureau Veritas Commodities UK Ltd (Inspectare International, a Bureau Veritas company per the ABX letter)',
+    bvLetterDate: '2026-12-03',
+    bvReportRef: 'UKWPM-26-006820',
+    reserveNote: RESERVE_NOTE_OCT_2026,
+    vaultLocations: [
+      'Brinks Brisbane', 'Brinks Sydney', 'Malca Amit New York', 'Atlas Panama',
+      'Malca Amit, Brinks and Loomis Singapore', 'Malca Amit and Loomis Zurich',
+      'Brinks and Malca Amit Hong Kong', 'Kinesis Istanbul', 'Malca Amit Toronto',
+    ],
+    sampledPct: 'Over 5.0% of the total weight was sampled and weighed; Bureau Veritas reports no non-conformities concerning the items weighed.',
+    holdingsItems: { gold: 5209, silver: 30291, total: 35500 },
+    metals: {
+      KAU: {
+        metal: 'KAU',
+        fine: '2741630.092',
+        fineUnit: 'g',
+        tokenUnitBasis: '1 KAU = 1 g fine gold',
+        statedTokens: '2738630.092',
+        statedLedger: 46115280,
+        tokenQuote: {
+          page: 1,
+          label: 'Kinesis letter to the community (7 December 2026)',
+          quote: 'KAU: 2,738,630.092 (as of ledger number 46115280, Mon, 26 Oct 2026)',
+        },
+        fineQuote: {
+          page: 1,
+          label: 'Kinesis letter — audit-confirmed physical holdings',
+          quote: 'Gold (9999 fine equivalent): 2,741,630.092g',
+        },
+      },
+      KAG: {
+        metal: 'KAG',
+        fine: '3677235.278',
+        fineUnit: 'ozt',
+        tokenUnitBasis: '1 KAG = 1 troy ounce fine silver',
+        statedTokens: '3672140.447',
+        statedLedger: 46138190,
+        tokenQuote: {
+          page: 1,
+          label: 'Kinesis letter to the community (7 December 2026)',
+          quote: 'KAG: 3,672,140.447 (as of ledger number 46138190, Mon, 26 Oct 2026)',
+        },
+        fineQuote: {
+          page: 1,
+          label: 'Kinesis letter — audit-confirmed physical holdings',
+          quote: 'Silver (9999 fine equivalent): 3,677,235.278ozt',
+        },
+      },
+    },
+    documents: [
+      {
+        page: 1,
+        title: 'Kinesis letter to the community — inventory date, stated token circulation, audit-confirmed weights and reserve bars',
+        image: '/audit/2026-10/page-1.jpg',
+        officialUrl: 'https://kinesis.money/wp-content/uploads/2026/12/KM-Audit-Oct-2026_page-0001.jpg',
+        sha256: '5f723a91227fd79a3b78a156c6cd4d58baa12afa7b6b7d5aeba5c37241f0d645',
+        quote: 'The independent audit confirmed the physical gold and silver holdings equate to the following weights as at Monday, 26th October 2026.',
+      },
+      {
+        page: 5,
+        title: 'Bureau Veritas — Description of Activity: reconciled fine weights, sampling and scope',
+        image: '/audit/2026-10/page-5.jpg',
+        officialUrl: 'https://kinesis.money/wp-content/uploads/2026/12/KM-Audit-Oct-2026_page-0005.jpg',
+        sha256: '6234ae4e4c70bec1376557ddbd842ec03c97ba92feb03e5b64f9870f0fe0630d',
+        quote: 'Reconciled the total weight of the gold (2,741,630.092g fine gold) and silver (3,677,235.278ozt fine silver) bullion bars & coins/rounds as recorded by the Administrators to the records of the Custodians as at the Audit Reference Date.',
+      },
+    ],
+  },
   {
     id: '2026-04',
     label: 'April 2026',
@@ -248,6 +328,12 @@ export const BACKING_AUDITS: BackingAudit[] = [
 
 /** Additional verbatim evidence shown in the sources panel (page 1 / page 5). */
 export const BACKING_SUPPORTING_QUOTES: Record<string, string[]> = {
+  '2026-10': [
+    'It should be noted that Kinesis carries an additional 3 x 1kg 9999 gold bars and 5 x ~1000ozt 999 silver bars as reserve, which is reflected in the total metal holdings. (Kinesis letter, page 1)',
+    'Total items for Gold: 5,209 · Total items for Silver: 30,291 · Total Quantity: 35,500 (Bureau Veritas inventory summary, page 4)',
+    'A sample of no less than 5.0% of the total weight of the gold and silver items were weighed during the audit. (Bureau Veritas, page 5)',
+    'Bureau Veritas confirms a sample of over 5.0% of the total weight of the gold and silver items were weighed during the audit. There were no non-conformities concerning the items that were weighed during the audits. (Bureau Veritas letter, page 3)',
+  ],
   '2026-04': [
     RESERVE_PAGE_QUOTE,
     'Total items for Gold: 6,051 · Total items for Silver: 34,263 · Total Quantity: 40,314 (Bureau Veritas summary, page 5)',

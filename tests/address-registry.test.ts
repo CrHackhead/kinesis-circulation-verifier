@@ -6,7 +6,8 @@ import { METAL_CONFIG, METALS } from '../src/domain/accounts';
 import { deriveMasterPublicKey } from '../src/domain/derive';
 import { classifyAddressInput, isValidPublicKey, normalizePublicKey } from '../src/domain/strkey';
 import { SignalInputError } from '../server/signal/errors';
-import { keyInfo, loadRegistry, lookupAddress, verifySignedRegistry } from '../server/registry';
+import { keyInfo, loadRegistry, lookupAddress, toRegistryResponse, verifySignedRegistry } from '../server/registry';
+import { lookupInVerifiedRegistry, verifyRegistryInBrowser } from '../src/registry/browser';
 import { buildRegistryEntries, buildRegistryPayload, canonicalJson, validateRegistryPayload } from '../src/registry/registry';
 import type { RegistryPayload, SignedRegistryDocument } from '../src/registry/types';
 
@@ -139,6 +140,35 @@ describe('Community core-account registry', () => {
     }
     expect(() => lookupAddress(loaded, 'hello')).toThrow(/valid Kinesis public address/i);
     expect(() => lookupAddress(loaded, '')).toThrow(/Paste a Kinesis public address/i);
+  });
+
+  it('verifies the committed registry with the browser WebCrypto path used by the static build and rejects tampering', async () => {
+    const loaded = loadRegistry(DOCUMENT, PUBLIC_KEY);
+    const wrapper = toRegistryResponse(loaded);
+    const verified = await verifyRegistryInBrowser(wrapper);
+    expect(verified.payload).toEqual(loaded.payload);
+    expect(verified.keyId).toBe(loaded.keyId);
+    expect(verified.fingerprint).toBe(loaded.fingerprint);
+    expect(verified.payload.entries).toHaveLength(8);
+
+    const known = lookupInVerifiedRegistry(wrapper, verified.payload, METAL_CONFIG.KAG.accounts.hotWallet);
+    expect(known.verdict).toBe('known-core-account');
+    expect(known.entries[0]).toMatchObject({ metal: 'KAG', role: 'hotWallet' });
+    expect(known.registry.verified).toBe(true);
+    expect(known.notice).toContain('not a personal deposit address');
+    const unknown = lookupInVerifiedRegistry(wrapper, verified.payload, deriveMasterPublicKey('unknown-browser-test'));
+    expect(unknown.verdict).toBe('not-in-registry');
+    expect(unknown.notice).toContain('does not mean it is unsafe or not operated by Kinesis');
+
+    const tampered = structuredClone(wrapper);
+    tampered.document.payload.entries[0]!.summary = 'Tampered summary';
+    await expect(verifyRegistryInBrowser(tampered)).rejects.toThrow(/signature is invalid/i);
+    const wrongFingerprint = structuredClone(wrapper);
+    wrongFingerprint.fingerprint = '0'.repeat(64);
+    await expect(verifyRegistryInBrowser(wrongFingerprint)).rejects.toThrow(/fingerprint/i);
+    const malformed = structuredClone(wrapper) as unknown as { document: { signature: { algorithm: string } } };
+    malformed.document.signature.algorithm = 'none';
+    await expect(verifyRegistryInBrowser(malformed as unknown as typeof wrapper)).rejects.toThrow(/malformed|ed25519/i);
   });
 
   it('the zero-dependency SDK verifies the committed document and detects tampering', async () => {

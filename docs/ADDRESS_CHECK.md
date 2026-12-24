@@ -65,6 +65,20 @@ Pasted input is first classified **in the browser** by `classifyAddressInput`:
 
 The server performs the same classification and refuses secret-shaped input without echoing it. The API request is a GET; the address is not a secret. A valid unknown address returns `verdict: "not-in-registry"` with a notice that absence is not a safety verdict. A known address returns all matching entries and their deposit warning.
 
+## Static build, browser verification and permalinks
+
+`npm run build:static` produces a backend-free copy under `dist-static/` (see [STATIC_AND_EMBEDS.md](STATIC_AND_EMBEDS.md)). In that build the page loads `data/address-check.json` and verifies the signed registry **in the browser** with WebCrypto Ed25519 before answering anything (`src/registry/browser.ts`):
+
+- the SPKI public key PEM is decoded, SHA-256 hashed, and checked against the snapshot's `fingerprint` and `keyId` (and the signature's `keyId`);
+- the detached Ed25519 signature is verified over the canonical JSON of `payload` using `crypto.subtle.importKey('spki', …, { name: 'Ed25519' })` and `crypto.subtle.verify`;
+- the payload is checked against the pinned eight-account rules with the same `validateRegistryPayload` used by the server.
+
+Any failure fails closed (error shown, no lookups). Lookups then run locally with `lookupInVerifiedRegistry`, producing the same known/unknown notices as the server. `tests/address-registry.test.ts` runs this same browser-path code under Node 24 WebCrypto against the committed registry and a tampered copy. The static page cannot fetch `/api/v1/addresses`, so secret-shaped input has nowhere to go; it is still refused locally.
+
+**Trust anchor:** the public key ships with the static snapshot, so verification proves consistency with that key, not that the host served the genuine key. Pin the repository fingerprint out of band for a stronger anchor. Embeddable badges use the same in-browser verification (see STATIC_AND_EMBEDS).
+
+**Permalink:** `/address-check.html?address=<G…>` fills the input and runs the lookup once the registry is verified. A successful lookup updates the URL via `history.replaceState` to the validated public address; “Copy link to this result” copies it. Only validated public address values are ever placed in the URL — never a secret-shaped value. Unknown addresses are shareable neutral results too.
+
 ## API
 
 See the discovery document at `GET /api/v1` on a running server. Endpoints:
@@ -124,4 +138,4 @@ npm run registry:lookup -- GDIENNQ3BXCTB74ZYCQAGXCY7KTGFBZGHRMUVF3ZLIW6SMAZIGX2J
 
 ## Tests
 
-`tests/address-registry.test.ts` covers StrKey validation, deterministic payload building, signature verification and tampering/wrong-key/non-pinned-entry rejection, the committed registry against its pinned key, known/unknown/invalid/secret-shaped lookups (including “no echo”), and the SDK. API tests live in `tests/backing.test.ts` (Address Check and Backing share the trust-tools HTTP surface) and check CORS, lookup responses and the 503-without-registry case.
+`tests/address-registry.test.ts` (8 tests) covers StrKey validation, deterministic payload building, signature verification and tampering/wrong-key/non-pinned-entry rejection, the committed registry against its pinned key, known/unknown/invalid/secret-shaped lookups (including “no echo”), the SDK, and the **WebCrypto browser verification path** used by the static build (valid signature, fingerprint/keyId checks, tampered payload/wrong fingerprint/malformed algorithm rejected, in-browser lookups). API tests live in `tests/backing.test.ts` and check CORS, lookup responses and the 503-without-registry case. The browser smoke additionally ran the static build with no API server: in-browser signature verification, known and unknown lookups, permalink update, local secret refusal, zero `/api/` requests and no 390 px overflow.

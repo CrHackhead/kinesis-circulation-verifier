@@ -5,6 +5,7 @@ import { SignalInputError } from '../server/signal/errors';
 import { openSignalDb } from '../server/signal/db';
 import {
   buildSignedHeaders,
+  kinesisGet,
   parseOhlcPayload,
   signKinesisRequest,
   statementPath,
@@ -12,6 +13,7 @@ import {
 import {
   buildDailyBalances,
   buildMonthlyReceipts,
+  buildTaxPack,
   decimalToStroops,
   formatStroops,
   normalizeHoldings,
@@ -336,5 +338,83 @@ describe('Statements service and HTTP route', () => {
     expect(first.ratesPct).toEqual({ KAU: '0.25', KAG: '0.30' });
     expect(first.statements.KAU.length).toBeGreaterThan(10);
     expect(first.holdings.KAU?.available).toMatch(/^\d+\.\d{7}$/);
+  });
+
+  it('builds a tax-year pack grouped by payout date with honest complete-year flags', () => {
+    const rows = normalizeStatementRows(
+      [
+        { DateTime: '2025-12-04T09:00:00Z', Currency_Code: 'KAU', Starting_Balance: '90.0000000', Closing_Balance: '90.2000000', Amount: '0.2000000', Transaction_Type: 'Yield', Transaction_ID: 'tx-nov' },
+        { DateTime: '2026-01-05T09:00:00Z', Currency_Code: 'KAU', Starting_Balance: '90.2000000', Closing_Balance: '90.4500000', Amount: '0.2500000', Transaction_Type: 'Holder Yield', Transaction_ID: 'tx-dec' },
+        { DateTime: '2026-01-06T14:00:00Z', Currency_Code: 'KAU', Starting_Balance: '90.4500000', Closing_Balance: '100.4500000', Amount: '10.0000000', Transaction_Type: 'Trade', Transaction_ID: 'tx-trade' },
+        { DateTime: '2026-02-04T09:00:00Z', Currency_Code: 'KAU', Starting_Balance: '100.4500000', Closing_Balance: '100.7000000', Amount: '0.2500000', Transaction_Type: 'Yield', Transaction_ID: 'tx-jan' },
+        { DateTime: '2026-03-04T09:00:00Z', Currency_Code: 'KAG', Starting_Balance: '20.0000000', Closing_Balance: '20.0600000', Amount: '0.0600000', Transaction_Type: 'Yield', Transaction_ID: 'kag-feb' },
+      ],
+      'KAU',
+    );
+    const kagRows = normalizeStatementRows(
+      [{ DateTime: '2026-03-04T09:00:00Z', Currency_Code: 'KAG', Starting_Balance: '20.0000000', Closing_Balance: '20.0600000', Amount: '0.0600000', Transaction_Type: 'Yield', Transaction_ID: 'kag-feb' }],
+      'KAG',
+    );
+    const partial = buildTaxPack({ KAU: rows, KAG: kagRows }, '2025-12-01', '2026-12-31');
+    expect(partial.years.map((year) => year.year)).toEqual(['2026', '2025']);
+    const y2026 = partial.years[0]!;
+    expect(y2026).toMatchObject({ complete: true, KAU: { paid: '0.5000000', payouts: 2 }, KAG: { paid: '0.0600000', payouts: 1 } });
+    const y2025 = partial.years[1]!;
+    expect(y2025).toMatchObject({ complete: false, KAU: { paid: '0.2000000', payouts: 1 }, KAG: { paid: '0.0000000', payouts: 0 } });
+    expect(partial.payouts.map((payout) => `${payout.date}:${payout.metal}`)).toEqual(['2026-03-04:KAG', '2026-02-04:KAU', '2026-01-05:KAU', '2025-12-04:KAU']);
+    expect(partial.payouts.find((payout) => payout.date === '2026-01-05')).toMatchObject({ accrualMonth: '2025-12', transactionId: 'tx-dec', amount: '0.2500000' });
+    expect(partial.payouts.find((payout) => payout.date === '2026-03-04')).toMatchObject({ accrualMonth: '2026-02', transactionId: 'kag-feb' });
+    expect(partial.payouts.some((payout) => payout.transactionId === 'tx-trade')).toBe(false);
+    expect(partial.note).toMatch(/not tax advice/);
+
+    const full = buildTaxPack({ KAU: rows, KAG: kagRows }, '2025-01-01', '2026-12-31');
+    expect(full.years.find((year) => year.year === '2025')?.complete).toBe(true);
+    const clamped = buildTaxPack({ KAU: rows, KAG: kagRows }, '2026-01-01', '2026-12-31');
+    expect(clamped.years.map((year) => year.year)).toEqual(['2026']);
+    expect(clamped.years[0]?.complete).toBe(true);
+  });
+
+  it('adds the demo tax-year pack with payout rows, transaction IDs and the total equal to its monthly receipts', async () => {
+    const report = await buildStatementReport({ demo: true }, { fetchImpl: fakeOhlc, now: () => new Date('2026-12-24T12:00:00.000Z') });
+    expect(report.taxPack.years).toHaveLength(1);
+    const year = report.taxPack.years[0]!;
+    expect(year).toMatchObject({ year: '2026', complete: false, KAU: { payouts: 11 }, KAG: { payouts: 11 } });
+    const kauPaid = report.metals.KAU.months.reduce((sum, month) => sum + decimalToStroops(month.paid), 0n);
+    const kagPaid = report.metals.KAG.months.reduce((sum, month) => sum + decimalToStroops(month.paid), 0n);
+    expect(year.KAU.paid).toBe(formatStroops(kauPaid));
+    expect(year.KAG.paid).toBe(formatStroops(kagPaid));
+    expect(report.taxPack.payouts).toHaveLength(22);
+    expect(report.taxPack.payouts.find((payout) => payout.date === '2026-02-04' && payout.metal === 'KAU')).toMatchObject({
+      amount: '0.3000000', accrualMonth: '2026-01', transactionId: 'demo-KAU-001',
+    });
+    expect(report.taxPack.payouts.every((payout) => /^demo-(KAU|KAG)-\d{3}$/.test(payout.transactionId ?? ''))).toBe(true);
+    expect(report.taxPack.note).toMatch(/Grouped by payout date/);
+  });
+
+  it('retries transient Kinesis failures with fresh signed attempts and never retries 401', async () => {
+    let calls = 0;
+    const transient = (async () => {
+      calls += 1;
+      return calls <= 2 ? new Response('{"message":"busy"}', { status: 503 }) : Response.json({ KAU: { available: '1.0000000', allocatedOnExchange: '0.0000000' } });
+    }) as typeof fetch;
+    const result = await kinesisGet({ publicKey: 'pk', privateKey: 'sk', path: '/v1/exchange/holdings' }, { fetchImpl: transient, retryDelayMs: 0 });
+    expect(result).toEqual({ KAU: { available: '1.0000000', allocatedOnExchange: '0.0000000' } });
+    expect(calls).toBe(3);
+
+    let authCalls = 0;
+    const authFailure = (async () => {
+      authCalls += 1;
+      return new Response('{"message":"Invalid API key"}', { status: 401, headers: { 'Content-Type': 'application/json' } });
+    }) as typeof fetch;
+    await expect(kinesisGet({ publicKey: 'pk', privateKey: 'sk', path: '/v1/exchange/holdings' }, { fetchImpl: authFailure, retryDelayMs: 0 })).rejects.toMatchObject({ status: 401 });
+    expect(authCalls).toBe(1);
+
+    let exhaustedCalls = 0;
+    const alwaysBusy = (async () => {
+      exhaustedCalls += 1;
+      return new Response('busy', { status: 503 });
+    }) as typeof fetch;
+    await expect(kinesisGet({ publicKey: 'pk', privateKey: 'sk', path: '/v1/exchange/holdings' }, { fetchImpl: alwaysBusy, retryDelayMs: 0, maxAttempts: 3 })).rejects.toMatchObject({ status: 503 });
+    expect(exhaustedCalls).toBe(3);
   });
 });

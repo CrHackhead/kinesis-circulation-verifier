@@ -67,6 +67,11 @@ The image builds the UI and a single-file server bundle, runs as the non-root `n
 | `SIGNAL_ALLOW_PRIVATE_WEBHOOKS=1` | off | Allow `localhost`, private and link-local webhook destinations (needed for local receivers/tests). |
 | `SIGNAL_DISABLE_STATEMENTS=1` | off | Disable `POST /api/v1/statements/report` (returns 503 `statements_disabled`). Recommended on public deployments: it is a local-first Kinesis key-signing route. |
 | Registry files (not an env var) | `registry/` | The server loads `registry/kinesis-addresses.signed.json` and `registry/registry-public-key.pem` relative to the app root at startup; if verification fails it logs the error and address routes return 503. |
+| `BACKING_WATCH_DISABLED=1` | off | Do not poll the official audit archive from this process (state/view still served; `npm run yield:local` enables this by default). |
+| `BACKING_WATCH_INTERVAL_MS` | `21600000` | Archive watchdog poll interval in ms (default 6 hours, minimum 60000). |
+| `BACKING_WATCH_STALE_DAYS` | `200` | Days after the newest transcribed audit’s inventory date before an `audit-stale` alert. |
+| `BACKING_WATCH_COVERAGE_FLOOR` | `100` | Percent floor below which today’s coverage raises a `coverage-<metal>` alert. |
+| `BACKING_WATCH_STATE_FILE` (CLI) | `<data dir>/backing-watch.json` | State file used by `npm run backing:watch`; the server always uses `<SIGNAL_DATA_DIR>/backing-watch.json`. |
 
 Run **one server process per data directory**. SQLite WAL is enabled and every page's events + checkpoint share one transaction; a second writer would double-index the same history. `.signal/` and `dist-server/` are gitignored. The state file is about 100 MB after a full KAU+KAG backfill.
 
@@ -245,6 +250,18 @@ Looks up a Kinesis G-address in the verified registry. `200` with `verdict: "kno
 ### `POST /api/v1/statements/report` — same-origin only, no CORS, no bearer token
 
 The local-first Yield Receipts route. Body is either `{ "demo": true }` (synthetic account; no keys) or `{ "publicKey", "privateKey", "fromDate"?, "toDate"? }`. It uses the keys only to sign three read-only Kinesis account GETs (holdings + KAU/KAG statements), fetches public daily OHLC closes for valuation, and returns the computed report; keys are never stored, logged or returned. Limits: 16 KiB body, 400-day range, `toDate` not in the future. Errors: 400 invalid_request, 413 payload_too_large, 502 upstream_error (Kinesis API failure, keys not echoed), 503 statements_disabled, 405 wrong method. Because it is a key-signing endpoint intended for local use, run it on localhost or a trusted first-party deployment and set `SIGNAL_DISABLE_STATEMENTS=1` on public hosts. Full method, formulas, payload shape and caveats: [YIELD_RECEIPTS.md](YIELD_RECEIPTS.md).
+
+### `GET /api/v1/backing/watch` — public, CORS-enabled
+
+The archive watchdog view: `{ generatedAt, archiveUrl, thresholds: { staleAfterDays, coverageFloorPct }, state, alerts[], latestTranscribed, archiveMatchesTranscribed, untranscribedArchiveEntries, unlistedTranscribedAudits, archiveUrlReachable }`. `state` holds `checks`, `failures`, `lastAttemptAt`, `lastSuccessAt`, `lastError`, `lastCoverageError`, `archive { fingerprint, entries, latest }`, dated `snapshots[]` (only a baseline and subsequent changes) and `coverageHistory[]` (one observation per UTC day). Alerts: `watch-not-run`, `archive-unreachable`, `coverage-unavailable`, `archive-changed`, `archive-untranscribed` (only entries newer than the newest transcribed audit; older archive entries are ignored), `archive-missing-transcribed`, `stated-disagreement-{audit}-{metal}`, `coverage-{metal}`, `audit-stale`. Returns 503 `watch_unavailable` when the server has no watchdog config. GET/HEAD only. Full contract, thresholds and method: [BACKING_VERIFY.md](BACKING_VERIFY.md#archive-watchdog).
+
+### `GET /api/v1/payment-trace/tx/{hash}` — public, CORS-enabled
+
+Public Horizon explainer for a 64-hex transaction hash across both Kinesis networks. Returns `{ kind: "transaction", hash, generatedAt, cached, networks: [{ metal, status: "found"|"not-found"|"error", error, horizonUrl, transaction, operations, qualifying, otherOperations, truncated }], warnings, notice }`. `transaction.memo` is sanitised text (max 300 chars); `operations[].qualification` shows qualifying mint/redemption vs ignored/diagnostic. If both networks fail → 502 `upstream_error`; if one fails the other result is still returned with `status: "error"` and a warning. Invalid hash → 400 `invalid_request`. Cached 60 s per process. Rate limit 30/min per client address → 429 `rate_limited` with `Retry-After`.
+
+### `GET /api/v1/payment-trace/address/{address}` — public, CORS-enabled
+
+Latest public operations for a G-address on both networks, filtered to native KAU/KAG movements: `{ kind: "address", address, generatedAt, cached, limit, networks: [{ metal, status: "ok"|"not-found"|"error", error, horizonUrl, operations, returned, shown, otherOperations, hasMore, nextCursor }], warnings, notice }`. Query `limit` = 1–50 (default 20); `cursor` = numeric paging token from `nextCursor`. Operations carry `direction: "in"|"out"|"self"|null` relative to the address and the same `qualification` as above. A 404 on one network is `not-found`, not an error. Secret-shaped input is rejected 400 without echo and never sent upstream; valid public address only. Cached 30 s. Same rate limit. **Not** a balance, complete account ledger or a Kinesis credit confirmation. Full details: [PAYMENT_TRACE.md](PAYMENT_TRACE.md).
 
 ---
 

@@ -79,6 +79,37 @@ export interface EligibilityItem {
   detail: string;
 }
 
+export interface PayoutRow {
+  /** UTC date of the positive yield row (the payout date). */
+  date: string;
+  metal: Metal;
+  amount: string;
+  /** Statement Transaction_ID when present (for example demo-KAU-001); otherwise null. */
+  transactionId: string | null;
+  /** Accrual month this payout is attributed to in the monthly receipts (the month before the payout month). */
+  accrualMonth: string;
+}
+
+export interface TaxYearMetalSummary {
+  paid: string;
+  payouts: number;
+}
+
+export interface TaxYearSummary {
+  /** Payout year (UTC), YYYY. */
+  year: string;
+  /** True only when the report range covers the whole calendar year in UTC. */
+  complete: boolean;
+  KAU: TaxYearMetalSummary;
+  KAG: TaxYearMetalSummary;
+}
+
+export interface TaxPack {
+  years: TaxYearSummary[];
+  payouts: PayoutRow[];
+  note: string;
+}
+
 export interface StatementReport {
   source: 'kinesis-api' | 'demo';
   generatedAt: string;
@@ -88,6 +119,8 @@ export interface StatementReport {
   metals: Record<Metal, MetalStatementSummary>;
   daily: DailyValuePoint[];
   value: ValueSummary;
+  /** Tax-year pack grouped by payout date (UTC), not by accrual month. */
+  taxPack: TaxPack;
   eligibility: {
     automatic: false;
     items: EligibilityItem[];

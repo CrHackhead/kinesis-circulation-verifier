@@ -68,44 +68,83 @@ function errorMessageFromBody(text: string): string {
   return trimmed.replace(/\s+/g, ' ').slice(0, 200);
 }
 
-/** Sign and send one read-only GET request to Kinesis's account API. */
+export interface KinesisRequestOptions {
+  fetchImpl?: typeof fetch;
+  baseUrl?: string;
+  now?: () => Date;
+  timeoutMs?: number;
+  /** Total attempts for transient failures (network error, 429, 5xx). Default 3. 401/403 are never retried. */
+  maxAttempts?: number;
+  /** Base delay between retries in milliseconds; doubled per attempt and capped at 2 s. Default 300. */
+  retryDelayMs?: number;
+}
+
+const RETRYABLE_STATUS = new Set([429, 500, 502, 503, 504]);
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** Sign and send one read-only GET request to Kinesis's account API, with bounded retries for transient failures. */
 export async function kinesisGet(
   input: { publicKey: string; privateKey: string; path: string },
-  options: { fetchImpl?: typeof fetch; baseUrl?: string; now?: () => Date; timeoutMs?: number } = {},
+  options: KinesisRequestOptions = {},
 ): Promise<unknown> {
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
   const baseUrl = (options.baseUrl ?? KINESIS_API_BASE).replace(/\/$/, '');
-  const nonce = String((options.now ?? (() => new Date()))().getTime());
-  const headers = buildSignedHeaders({
-    publicKey: input.publicKey,
-    privateKey: input.privateKey,
-    method: 'GET',
-    path: input.path,
-    nonce,
-  });
-  let response: Response;
-  try {
-    response = await fetchImpl(`${baseUrl}${input.path}`, {
+  const maxAttempts = Math.max(1, Math.min(5, options.maxAttempts ?? 3));
+  const retryDelayMs = Math.max(0, options.retryDelayMs ?? 300);
+  let lastError: KinesisApiError | null = null;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    // A fresh nonce/signature per attempt: retries are new signed requests, never replays.
+    const nonce = String((options.now ?? (() => new Date()))().getTime());
+    const headers = buildSignedHeaders({
+      publicKey: input.publicKey,
+      privateKey: input.privateKey,
       method: 'GET',
-      headers,
-      redirect: 'error',
-      signal: AbortSignal.timeout(options.timeoutMs ?? 20_000),
+      path: input.path,
+      nonce,
     });
-  } catch (error) {
-    const reason = error instanceof Error ? (error.name === 'TimeoutError' ? 'timed out' : error.message) : 'network error';
-    throw new KinesisApiError(`Could not reach the Kinesis API (${reason}).`, null);
+    let response: Response;
+    try {
+      response = await fetchImpl(`${baseUrl}${input.path}`, {
+        method: 'GET',
+        headers,
+        redirect: 'error',
+        signal: AbortSignal.timeout(options.timeoutMs ?? 20_000),
+      });
+    } catch (error) {
+      const reason = error instanceof Error ? (error.name === 'TimeoutError' ? 'timed out' : error.message) : 'network error';
+      lastError = new KinesisApiError(`Could not reach the Kinesis API (${reason}).`, null);
+      if (attempt < maxAttempts) {
+        await delay(Math.min(2_000, retryDelayMs * attempt));
+        continue;
+      }
+      throw lastError;
+    }
+    const text = await response.text();
+    if (!response.ok) {
+      const detail = errorMessageFromBody(text);
+      const suffix = response.status === 401 || response.status === 403 ? ' Check that both keys are correct, active and have read permission; revoke a key immediately if you pasted a key with trading or withdrawal rights.' : '';
+      const failure = new KinesisApiError(`Kinesis API returned HTTP ${response.status}${detail ? `: ${detail}` : ''}.${suffix}`, response.status);
+      if (RETRYABLE_STATUS.has(response.status) && attempt < maxAttempts) {
+        lastError = failure;
+        const retryAfterHeader = Number(response.headers.get('retry-after') ?? '');
+        const waitMs = Number.isFinite(retryAfterHeader) && retryAfterHeader > 0
+          ? Math.min(2_000, retryAfterHeader * 1_000)
+          : Math.min(2_000, retryDelayMs * attempt);
+        await delay(waitMs);
+        continue;
+      }
+      throw failure;
+    }
+    try {
+      return text.length > 0 ? (JSON.parse(text) as unknown) : null;
+    } catch {
+      throw new KinesisApiError('Kinesis API returned a response that was not JSON.', response.status);
+    }
   }
-  const text = await response.text();
-  if (!response.ok) {
-    const detail = errorMessageFromBody(text);
-    const suffix = response.status === 401 || response.status === 403 ? ' Check that both keys are correct, active and have read permission; revoke a key immediately if you pasted a key with trading or withdrawal rights.' : '';
-    throw new KinesisApiError(`Kinesis API returned HTTP ${response.status}${detail ? `: ${detail}` : ''}.${suffix}`, response.status);
-  }
-  try {
-    return text.length > 0 ? (JSON.parse(text) as unknown) : null;
-  } catch {
-    throw new KinesisApiError('Kinesis API returned a response that was not JSON.', response.status);
-  }
+  throw lastError ?? new KinesisApiError('Could not reach the Kinesis API.', null);
 }
 
 export function statementPath(fromIso: string, toIso: string, currencyCode: Metal): string {
@@ -118,7 +157,7 @@ export function statementPath(fromIso: string, toIso: string, currencyCode: Meta
 
 export async function fetchHoldings(
   credentials: { publicKey: string; privateKey: string },
-  options: { fetchImpl?: typeof fetch; baseUrl?: string; now?: () => Date } = {},
+  options: KinesisRequestOptions = {},
 ): Promise<unknown> {
   return kinesisGet({ ...credentials, path: '/v1/exchange/holdings' }, options);
 }
@@ -126,7 +165,7 @@ export async function fetchHoldings(
 export async function fetchStatement(
   credentials: { publicKey: string; privateKey: string },
   range: { fromIso: string; toIso: string; currencyCode: Metal },
-  options: { fetchImpl?: typeof fetch; baseUrl?: string; now?: () => Date } = {},
+  options: KinesisRequestOptions = {},
 ): Promise<unknown> {
   return kinesisGet({ ...credentials, path: statementPath(range.fromIso, range.toIso, range.currencyCode) }, options);
 }

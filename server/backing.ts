@@ -93,6 +93,9 @@ function buildMetalResult(db: SignalDb, reportId: string, metal: Metal): { resul
     throw new Error(`${audit.label} ${metal}: the local index has no event at or before ledger ${spec.statedLedger}; load the full history first.`);
   }
   const replayedTokens = stroopsToDecimal(parseAmountToStroops(event.circulation_after));
+  const statedDeltaStroops = parseAmountToStroops(spec.statedTokens) - parseAmountToStroops(replayedTokens);
+  const statedDelta =
+    statedDeltaStroops < 0n ? `-${stroopsToDecimal(-statedDeltaStroops)}` : stroopsToDecimal(statedDeltaStroops);
   return {
     audit,
     result: {
@@ -106,6 +109,7 @@ function buildMetalResult(db: SignalDb, reportId: string, metal: Metal): { resul
       replayedAtLedger: event.ledger,
       replayedTimestamp: event.timestamp,
       statedAgrees: statedAgreesWithReplay(spec.statedTokens, replayedTokens),
+      statedDelta,
       coveragePct: coveragePercent(spec.fine, replayedTokens),
       headroomFine: headroomFine(spec.fine, replayedTokens),
       tokenQuote: spec.tokenQuote,
@@ -187,11 +191,11 @@ export function buildBackingResponse(db: SignalDb, generatedAt: Date = new Date(
         'Coverage = audited fine metal ÷ KAU/KAG in circulation at the inventory ledger Kinesis cites. Kinesis’s stated token figure and the exact circulation replayed from on-chain events by this project’s index are both shown; the replayed figure is not an input copied from Kinesis.',
       limitations: [
         'Point-in-time metal. The weights are what Bureau Veritas reported at the inventory/audit dates, not a live vault balance. The “against today” ratio divides that latest audited metal by today’s on-chain circulation; it is not a new audit.',
-        'Reserve bars are included. Kinesis states that the audited totals include 2 × 1 kg 9999 gold bars and 5 × ~1000 ozt 999 silver bars held as reserve, so coverage at the audit ledger is slightly above 100%.',
+        `Reserve bars are included. ${latestReport.reserveNote} Coverage at the audit ledger is therefore slightly above 100%.`,
         'Two dates per report. Kinesis compares token circulation at the inventory-report date and ledger; the Bureau Veritas letter’s Audit Reference Date is a few days later. Both dates are shown.',
         'What this does not verify: that every vault, bar, insurance policy or redemption claim is valid, or that non-core addresses are external. Bureau Veritas weighed a sample of at least 5% of total weight and compared records; bar-level lists are not included in the pages transcribed here.',
         'Transcription. Figures are transcribed from the official page images (vendored copies with SHA-256 pinned here). The official audit page is linked on every report; report any discrepancy.',
-        `Archive check date ${BACKING_ARCHIVE_CHECKED_AT}: the latest audit listed on Kinesis’s audit archive was April 2026 (inventory 20 April 2026). Later audits will be added when published.`,
+        `Archive check date ${BACKING_ARCHIVE_CHECKED_AT}: the latest audit listed on Kinesis’s audit archive was ${latestReport.label} (inventory ${latestReport.inventoryDate}). Later audits will be added when published; the watchdog on the Backing page monitors the archive for changes.`,
       ],
     },
   };

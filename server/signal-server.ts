@@ -14,6 +14,10 @@
  *   SIGNAL_DISABLE_INDEXER=1         serve the API without polling Horizon
  *   SIGNAL_ALLOW_PRIVATE_WEBHOOKS=1  allow localhost/LAN webhook receivers
  *   SIGNAL_DISABLE_STATEMENTS=1      disable the local-first Yield Receipts key-signing route
+ *   BACKING_WATCH_DISABLED=1         do not poll the official audit archive from this process
+ *   BACKING_WATCH_INTERVAL_MS        archive watchdog interval (default 6 hours, minimum 60 s)
+ *   BACKING_WATCH_STALE_DAYS         days after the latest inventory date before a stale alert (default 200)
+ *   BACKING_WATCH_COVERAGE_FLOOR     percent floor for today's coverage alerts (default 100)
  */
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
@@ -26,6 +30,7 @@ import { handleSignalApi, type SignalApiConfig } from './signal/api';
 import { syncAll } from './signal/indexer';
 import { dispatchDueDeliveries, enqueueDeliveries } from './signal/webhooks';
 import { loadRegistry, type LoadedRegistry } from './registry';
+import { runBackingWatchCheck, watchThresholdsFromEnv } from './backing-watch';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
@@ -43,6 +48,8 @@ const POLL_MS = Math.max(1_000, Number(process.env.SIGNAL_POLL_MS || 30_000) || 
 const DISABLE_INDEXER = process.env.SIGNAL_DISABLE_INDEXER === '1';
 const ALLOW_PRIVATE_WEBHOOKS = process.env.SIGNAL_ALLOW_PRIVATE_WEBHOOKS === '1';
 const STATEMENTS_ENABLED = process.env.SIGNAL_DISABLE_STATEMENTS !== '1';
+const WATCH = watchThresholdsFromEnv(process.env);
+const WATCH_STATE_FILE = path.join(DATA_DIR, 'backing-watch.json');
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -228,6 +235,11 @@ const apiConfig: SignalApiConfig = {
   now: () => new Date(),
   registry,
   enableStatements: STATEMENTS_ENABLED,
+  backingWatch: {
+    stateFile: WATCH_STATE_FILE,
+    staleAfterDays: WATCH.staleAfterDays,
+    coverageFloorPct: WATCH.coverageFloorPct,
+  },
 };
 
 const server = http.createServer((req, res) => {
@@ -290,9 +302,31 @@ async function deliveryLoop(): Promise<void> {
   log('[webhooks] stopped');
 }
 
+async function backingWatchLoop(): Promise<void> {
+  // Let the server start listening first; the first pass is one archive fetch + local coverage read.
+  await sleep(1_500, stop.signal);
+  while (!stop.signal.aborted) {
+    try {
+      const result = await runBackingWatchCheck({ stateFile: WATCH_STATE_FILE, db, now: () => new Date() });
+      if (!result.ok) {
+        console.error(`[backing-watch] archive check failed: ${result.error ?? 'unknown error'}`);
+      } else if (result.archiveChanged) {
+        const latest = result.state.archive?.latest;
+        log(`[backing-watch] archive snapshot recorded (${result.state.snapshots.length} total); newest link: ${latest?.label ?? 'none'}`);
+      }
+    } catch (error) {
+      console.error('[backing-watch] unexpected loop error:', error);
+    }
+    await sleep(WATCH.intervalMs, stop.signal);
+  }
+  log('[backing-watch] stopped');
+}
+
 const loops: Array<Promise<void>> = [deliveryLoop()];
 if (!DISABLE_INDEXER) loops.unshift(indexLoop());
 else log('[indexer] disabled by SIGNAL_DISABLE_INDEXER=1');
+if (!WATCH.disabled) loops.push(backingWatchLoop());
+else log('[backing-watch] disabled by BACKING_WATCH_DISABLED=1');
 
 server.on('error', (error) => {
   console.error(`Could not start the Supply Signals server on ${HOST}:${PORT}: ${error.message}`);
@@ -309,6 +343,7 @@ server.listen(PORT, HOST, () => {
   console.log(`  Tools:      /tools.html · /address-check.html · /statements.html · /backing.html`);
   console.log(`  Version ${SERVICE_VERSION} · poll ${POLL_MS} ms · webhook admin ${ADMIN_TOKEN ? 'enabled (bearer token)' : 'disabled (set SIGNAL_ADMIN_TOKEN)'}`);
   console.log(`  Registry:   ${registry ? `verified (${registry.keyId}, ${registry.payload.entries.length} entries)` : 'NOT loaded'} · Yield Receipts ${STATEMENTS_ENABLED ? 'enabled (local-first key signing)' : 'disabled'}`);
+  console.log(`  Watchdog:   ${WATCH.disabled ? 'disabled' : `audit archive every ${Math.round(WATCH.intervalMs / 60_000)} min · stale after ${WATCH.staleAfterDays} d · coverage floor ${WATCH.coverageFloorPct}%`}`);
   if (ALLOW_PRIVATE_WEBHOOKS) console.log('  Private/local webhook destinations are ALLOWED (prototype setting).');
 });
 

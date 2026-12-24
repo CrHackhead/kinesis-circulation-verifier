@@ -24,7 +24,10 @@ import type {
   HoldingsMap,
   MetalMonthlyReceipt,
   MetalStatementSummary,
+  PayoutRow,
   StatementReport,
+  TaxPack,
+  TaxYearSummary,
   ValueSummary,
 } from '../../src/statements/types';
 
@@ -41,6 +44,8 @@ export interface NormalizedRow {
   closingStroops: bigint;
   deltaStroops: bigint;
   amountStroops: bigint | null;
+  /** Statement Transaction_ID when the payload provides one; used in tax-year payout rows. */
+  transactionId: string | null;
 }
 
 export interface PriceHistory {
@@ -122,6 +127,12 @@ export function nextMonth(month: string): string {
   return monthIndex === 12 ? `${year + 1}-01` : `${year}-${String(monthIndex + 1).padStart(2, '0')}`;
 }
 
+export function previousMonth(month: string): string {
+  const [year, monthIndex] = month.split('-').map(Number);
+  if (!year || !monthIndex) throw new Error(`Invalid month ${month}.`);
+  return monthIndex === 1 ? `${year - 1}-12` : `${year}-${String(monthIndex - 1).padStart(2, '0')}`;
+}
+
 export function isValidDay(text: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
   const date = new Date(`${text}T00:00:00.000Z`);
@@ -138,6 +149,7 @@ const CURRENCY_FIELDS = ['Currency_Code', 'currencyCode', 'currency', 'symbol', 
 const START_FIELDS = ['Starting_Balance', 'startingBalance', 'Opening_Balance', 'openingBalance'];
 const CLOSE_FIELDS = ['Closing_Balance', 'closingBalance', 'balance', 'runningBalance'];
 const AMOUNT_FIELDS = ['Amount', 'amount'];
+const TRANSACTION_ID_FIELDS = ['Transaction_ID', 'transactionId', 'transaction_id'];
 const LIST_KEYS = ['data', 'statements', 'statement', 'entries', 'rows', 'items', 'results', 'transactions'];
 
 function pick(record: Record<string, unknown>, fields: string[]): unknown {
@@ -213,6 +225,8 @@ export function normalizeStatementRows(raw: unknown, metal: Metal): NormalizedRo
     }
     const rawType = pick(row, TYPE_FIELDS);
     const type = rawType === undefined ? 'Unknown' : String(rawType).trim();
+    const rawTransactionId = pick(row, TRANSACTION_ID_FIELDS);
+    const transactionId = rawTransactionId === undefined ? null : String(rawTransactionId).trim().slice(0, 160) || null;
     const deltaStroops =
       startingStroops !== null
         ? closingStroops - startingStroops
@@ -230,6 +244,7 @@ export function normalizeStatementRows(raw: unknown, metal: Metal): NormalizedRo
       closingStroops,
       deltaStroops,
       amountStroops,
+      transactionId,
     });
   }
   rows.sort((left, right) => left.timestampMs - right.timestampMs || left.index - right.index);
@@ -352,6 +367,59 @@ export function buildMonthlyReceipts(
     month = nextMonth(month);
   }
   return receipts;
+}
+
+/**
+ * Tax-year pack: positive yield rows grouped by their payout date (UTC), not
+ * by accrual month. `complete` is true only when the requested range covers the
+ * whole UTC calendar year, so a partial statement range is never presented as a
+ * complete tax year. This is a summary of the statement rows, not tax advice.
+ */
+export function buildTaxPack(
+  yieldRowsByMetal: Record<Metal, NormalizedRow[]>,
+  fromDay: string,
+  toDay: string,
+): TaxPack {
+  const payouts: PayoutRow[] = [];
+  for (const metal of METALS) {
+    for (const row of yieldRowsByMetal[metal] ?? []) {
+      if (!isYieldRow(row) || row.deltaStroops <= 0n) continue;
+      if (row.day < fromDay || row.day > toDay) continue;
+      payouts.push({
+        date: row.day,
+        metal,
+        amount: formatStroops(row.deltaStroops),
+        transactionId: row.transactionId,
+        accrualMonth: previousMonth(row.day.slice(0, 7)),
+      });
+    }
+  }
+  payouts.sort((left, right) => (left.date === right.date ? (left.metal < right.metal ? -1 : 1) : left.date < right.date ? 1 : -1));
+
+  const byYear = new Map<string, TaxYearSummary>();
+  for (const payout of payouts) {
+    const year = payout.date.slice(0, 4);
+    let summary = byYear.get(year);
+    if (!summary) {
+      summary = {
+        year,
+        complete: fromDay <= `${year}-01-01` && toDay >= `${year}-12-31`,
+        KAU: { paid: '0.0000000', payouts: 0 },
+        KAG: { paid: '0.0000000', payouts: 0 },
+      };
+      byYear.set(year, summary);
+    }
+    const entry = summary[payout.metal];
+    entry.paid = formatStroops(decimalToStroops(entry.paid) + decimalToStroops(payout.amount));
+    entry.payouts += 1;
+  }
+
+  return {
+    years: [...byYear.values()].sort((left, right) => (left.year < right.year ? 1 : -1)),
+    payouts,
+    note:
+      'Grouped by payout date (UTC). A payout made in month M+1 is attributed to accrual month M in the monthly receipts; tax rules may recognise it in the payout year instead. The complete flag is true only when the selected range covers the whole UTC calendar year (1 January–31 December). This is informational, not tax advice.',
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -559,6 +627,7 @@ export function buildReport(input: BuildReportInput): StatementReport {
 
   notices.push('Yield payouts are attributed to the previous calendar month (Kinesis pays the prior month’s holder yield in the following month). Payout dates are listed on each receipt.');
   notices.push('This report cannot confirm KYC tier, blacklist status or wallet linkage in Kinesis. Those eligibility checks are self-assessment items.');
+  const taxPack = buildTaxPack(yieldRowsByMetal, fromDay, toDay);
 
   return {
     source: input.source,
@@ -574,6 +643,7 @@ export function buildReport(input: BuildReportInput): StatementReport {
     metals,
     daily,
     value,
+    taxPack,
     eligibility: { automatic: false, items: ELIGIBILITY_ITEMS, observations },
     notices,
   };

@@ -13,40 +13,56 @@ const SIGNAL_API = {
   '/healthz': { target: 'http://127.0.0.1:4173', changeOrigin: false },
 };
 
-export default defineConfig(({ mode }) => ({
-  plugins: [react()],
-  build: {
-    rollupOptions: {
-      input: {
-        main: fileURLToPath(new URL('./index.html', import.meta.url)),
-        signals: fileURLToPath(new URL('./signals.html', import.meta.url)),
-        tools: fileURLToPath(new URL('./tools.html', import.meta.url)),
-        addressCheck: fileURLToPath(new URL('./address-check.html', import.meta.url)),
-        statements: fileURLToPath(new URL('./statements.html', import.meta.url)),
-        backing: fileURLToPath(new URL('./backing.html', import.meta.url)),
-      },
+function input(name: string, file: string): [string, string] {
+  return [name, fileURLToPath(new URL(file, import.meta.url))];
+}
+
+export default defineConfig(({ mode }) => {
+  const isStatic = mode === 'static';
+  const allInputs = Object.fromEntries([
+    input('main', './index.html'),
+    input('signals', './signals.html'),
+    input('tools', './tools.html'),
+    input('addressCheck', './address-check.html'),
+    input('paymentTrace', './payment-trace.html'),
+    input('statements', './statements.html'),
+    input('backing', './backing.html'),
+  ]);
+  // Static trust build: Address Check + Backing Verify (+ tools hub), no backend.
+  const staticInputs = Object.fromEntries([
+    input('tools', './tools.html'),
+    input('addressCheck', './address-check.html'),
+    input('backing', './backing.html'),
+  ]);
+  return {
+    base: isStatic ? './' : '/',
+    plugins: [react()],
+    build: {
+      outDir: isStatic ? 'dist-static' : 'dist',
+      emptyOutDir: true,
+      rollupOptions: { input: isStatic ? staticInputs : allInputs },
     },
-  },
-  server: {
-    port: 5173,
-    proxy:
-      mode === 'demo'
-        ? {
-            ...Object.fromEntries(
-              Object.entries(HORIZONS).map(([metal, target]) => [
-                `/api/horizon/${metal}`,
-                {
-                  target,
-                  changeOrigin: true,
-                  rewrite: (path: string) => path.replace(new RegExp(`^/api/horizon/${metal}`), ''),
-                },
-              ]),
-            ),
-            ...SIGNAL_API,
-          }
-        : undefined,
-  },
-  preview: {
-    port: 4173,
-  },
-}));
+    server: {
+      port: 5173,
+      proxy:
+        mode === 'demo'
+          ? {
+              ...Object.fromEntries(
+                Object.entries(HORIZONS).map(([metal, target]) => [
+                  `/api/horizon/${metal}`,
+                  {
+                    target,
+                    changeOrigin: true,
+                    rewrite: (path: string) => path.replace(new RegExp(`^/api/horizon/${metal}`), ''),
+                  },
+                ]),
+              ),
+              ...SIGNAL_API,
+            }
+          : undefined,
+    },
+    preview: {
+      port: 4173,
+    },
+  };
+});

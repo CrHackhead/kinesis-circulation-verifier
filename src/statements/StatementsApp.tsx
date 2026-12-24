@@ -4,7 +4,9 @@ import type { Metal } from '../domain/accounts';
 import type {
   DailyValuePoint,
   MetalMonthlyReceipt,
+  PayoutRow,
   StatementReport,
+  TaxYearSummary,
 } from './types';
 import { ToolShell } from '../tools/ToolShell';
 
@@ -220,6 +222,203 @@ function ReceiptTable({
   );
 }
 
+function payoutsForYear(report: StatementReport, year: string | null): PayoutRow[] {
+  if (!year) return [];
+  return report.taxPack.payouts.filter((payout) => payout.date.startsWith(`${year}-`));
+}
+
+function TaxPackSection({
+  report,
+  selectedYear,
+  onSelect,
+  onPrint,
+  onDownload,
+}: {
+  report: StatementReport;
+  selectedYear: TaxYearSummary | null;
+  onSelect: (year: string) => void;
+  onPrint: () => void;
+  onDownload: () => void;
+}) {
+  const payouts = payoutsForYear(report, selectedYear?.year ?? null);
+  return (
+    <section className="box trust-panel" aria-labelledby="tax-pack-title">
+      <div className="trust-section-head">
+        <div>
+          <p className="panel-eyebrow">Tax-year pack · payouts by date</p>
+          <h2 id="tax-pack-title" className="panel-title">
+            Yield receipts by payout year
+          </h2>
+        </div>
+        <div className="trust-actions">
+          <button type="button" className="button is-small is-white trust-button-secondary" onClick={onPrint} disabled={!selectedYear}>
+            Print / Save as PDF
+          </button>
+          <button type="button" className="button is-small is-white trust-button-secondary" onClick={onDownload} disabled={!selectedYear}>
+            Tax-year CSV
+          </button>
+        </div>
+      </div>
+      <p className="trust-lede">
+        The monthly receipts below attribute each payout to its accrual month. This pack groups the same positive yield rows by their actual
+        <strong> payout date (UTC)</strong>, which is the view many people need for a calendar-year tax record. It uses statement rows only — it
+        does not compute cost basis, capital gains or trading income.
+      </p>
+      {report.taxPack.years.length === 0 ? (
+        <p className="trust-note">No positive yield payout rows were found in the selected statement range, so there is no tax-year pack to show.</p>
+      ) : (
+        <>
+          {report.taxPack.years.length > 1 ? (
+            <div className="tax-year-tabs" role="group" aria-label="Choose payout year">
+              {report.taxPack.years.map((year) => (
+                <button
+                  key={year.year}
+                  type="button"
+                  className={`tax-year-tab ${selectedYear?.year === year.year ? 'is-active' : ''}`}
+                  aria-pressed={selectedYear?.year === year.year}
+                  onClick={() => onSelect(year.year)}
+                >
+                  {year.year} {year.complete ? '' : '(partial)'}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {selectedYear && !selectedYear.complete ? (
+            <p className="trust-notice is-warning" role="status">
+              <strong>Partial year.</strong> The selected range ({report.range.fromDay} → {report.range.toDay}) does not cover 1 January – 31 December {selectedYear.year},
+              so these totals cover only the dates present in the statements. Select a full calendar year under “Start date / End date” to get a complete-year record.
+            </p>
+          ) : null}
+          <div className="trust-scroll">
+            <table className="trust-table tax-summary-table">
+              <thead>
+                <tr>
+                  <th scope="col">Payout year (UTC)</th>
+                  <th scope="col" className="num">KAU yield paid</th>
+                  <th scope="col" className="num">KAG yield paid</th>
+                  <th scope="col" className="num">Payouts</th>
+                  <th scope="col">Year coverage</th>
+                </tr>
+              </thead>
+              <tbody>
+                {report.taxPack.years.map((year) => (
+                  <tr key={year.year} className={selectedYear?.year === year.year ? 'is-selected' : ''}>
+                    <td>
+                      <span className="receipt-month">{year.year}</span>
+                    </td>
+                    <td className="num mono">{fmtAmount(year.KAU.paid)} KAU</td>
+                    <td className="num mono">{fmtAmount(year.KAG.paid)} KAG</td>
+                    <td className="num mono">{year.KAU.payouts + year.KAG.payouts}</td>
+                    <td>
+                      <span className={`trust-badge ${year.complete ? 'is-ok' : 'is-warning'}`}>{year.complete ? 'Full calendar year' : 'Partial — range does not cover Jan 1–Dec 31'}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {selectedYear ? (
+            <>
+              <h3 className="tax-payout-heading">Payout rows in {selectedYear.year}</h3>
+              <div className="trust-scroll">
+                <table className="trust-table tax-payout-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Payout date (UTC)</th>
+                      <th scope="col">Metal</th>
+                      <th scope="col" className="num">Amount</th>
+                      <th scope="col">Accrual month</th>
+                      <th scope="col">Statement transaction ID</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {payouts.length === 0 ? (
+                      <tr>
+                        <td colSpan={5}>No payout rows in this year.</td>
+                      </tr>
+                    ) : (
+                      payouts.map((payout) => (
+                        <tr key={`${payout.metal}-${payout.date}-${payout.transactionId ?? 'row'}`}>
+                          <td className="mono">{payout.date}</td>
+                          <td>
+                            <span className={`role-pill ${payout.metal === 'KAU' ? 'is-gold' : 'is-silver'}`}>{payout.metal}</span>
+                          </td>
+                          <td className="num mono">{fmtAmount(payout.amount)} {payout.metal}</td>
+                          <td className="mono">{payout.accrualMonth}</td>
+                          <td className="mono">{payout.transactionId ?? '—'}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          ) : null}
+        </>
+      )}
+      <p className="trust-note">
+        {report.taxPack.note} A “full calendar year” badge means only that the statement range covers that year; it does not certify that the statements
+        are complete for your account. The optional expected-rate inputs stay manual: no official machine-readable monthly Kinesis yield-rate feed was found
+        for this prototype, so rates are never auto-filled from guesses. “Print / Save as PDF” opens your browser&apos;s print dialog and lays out a receipt
+        for the selected year.
+      </p>
+    </section>
+  );
+}
+
+function PrintReceipt({ report, year }: { report: StatementReport; year: TaxYearSummary | null }) {
+  if (!year) return null;
+  const payouts = payoutsForYear(report, year.year);
+  return (
+    <section className="print-receipt" aria-labelledby="print-receipt-title">
+      <p className="print-kicker">Circulation Verifier · independent prototype · not affiliated with or endorsed by Kinesis</p>
+      <h1 id="print-receipt-title">Yield Receipt — tax-year summary</h1>
+      <p className="print-meta">
+        Payout year <strong>{year.year}</strong> · {year.complete ? 'full UTC calendar year covered by the selected statement range' : 'PARTIAL year — the statement range does not cover 1 Jan–31 Dec'} · generated {report.generatedAt.slice(0, 19).replace('T', ' ')} UTC
+      </p>
+      {report.source === 'demo' ? <p className="print-demo">SYNTHETIC DEMO DATA — not an actual account and not actual Kinesis rates.</p> : null}
+      <table>
+        <tbody>
+          <tr><th>Source</th><td>{report.source === 'demo' ? 'Synthetic demo statements (invented account; rates invented)' : 'Kinesis account-balance statements via read-only API keys; computed locally by this tool'}</td></tr>
+          <tr><th>Statement range (UTC)</th><td>{report.range.fromDay} → {report.range.toDay}</td></tr>
+          <tr><th>Report generated</th><td>{report.generatedAt}</td></tr>
+        </tbody>
+      </table>
+      <h2>Yield paid during {year.year} (by payout date)</h2>
+      <table>
+        <thead>
+          <tr><th>Metal</th><th>Yield paid</th><th>Number of payouts</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>KAU</td><td>{fmtAmount(year.KAU.paid, 7)} KAU</td><td>{year.KAU.payouts}</td></tr>
+          <tr><td>KAG</td><td>{fmtAmount(year.KAG.paid, 7)} KAG</td><td>{year.KAG.payouts}</td></tr>
+        </tbody>
+      </table>
+      <h2>Payout rows in {year.year}</h2>
+      <table>
+        <thead>
+          <tr><th>Payout date (UTC)</th><th>Metal</th><th>Amount</th><th>Accrual month</th><th>Statement transaction ID</th></tr>
+        </thead>
+        <tbody>
+          {payouts.map((payout) => (
+            <tr key={`print-${payout.metal}-${payout.date}-${payout.transactionId ?? 'row'}`}>
+              <td>{payout.date}</td><td>{payout.metal}</td><td>{fmtAmount(payout.amount, 7)}</td><td>{payout.accrualMonth}</td><td>{payout.transactionId ?? '—'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p>{report.taxPack.note}</p>
+      <p>
+        This receipt summarises statement rows only. It is not tax, legal or investment advice; it does not compute cost basis, capital gains or trading
+        income, and it cannot confirm KYC tier, linked-wallet status or blacklist status. The selected year is “complete” only if the chosen statement range
+        covers the whole UTC calendar year. Expected-yield rates are not included: they were optionally entered in the interactive report and are not part of
+        this statement-only receipt.
+      </p>
+      <p className="print-footer">Generated locally by Yield Receipts · keys and raw statement rows are not included in this receipt.</p>
+    </section>
+  );
+}
+
 export default function StatementsApp() {
   const [publicKey, setPublicKey] = useState('');
   const [privateKey, setPrivateKey] = useState('');
@@ -230,6 +429,7 @@ export default function StatementsApp() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [checks, setChecks] = useState<Record<string, boolean>>({});
+  const [taxYear, setTaxYear] = useState<string | null>(null);
 
   function setRate(metal: Metal, month: string, value: string): void {
     setRates((previous) => ({ ...previous, [month]: { ...previous[month], [metal]: value } }));
@@ -270,6 +470,7 @@ export default function StatementsApp() {
       const next = parsed as StatementReport;
       setReport(next);
       setChecks({});
+      setTaxYear(next.taxPack.years[0]?.year ?? null);
       if (demo) {
         const prefilled: RateMap = {};
         for (const metal of METALS) {
@@ -303,6 +504,14 @@ export default function StatementsApp() {
   const paidMonthCount = report ? report.metals.KAU.months.filter((month) => month.status === 'paid').length : 0;
   const missingMonths = report ? report.metals.KAU.months.filter((month) => month.status === 'no-payout-found').length + report.metals.KAG.months.filter((month) => month.status === 'no-payout-found').length : 0;
   const checkedCount = Object.values(checks).filter(Boolean).length;
+  const selectedTaxYear = report ? report.taxPack.years.find((year) => year.year === taxYear) ?? report.taxPack.years[0] ?? null : null;
+  const currentUtcYear = new Date().getUTCFullYear();
+  const lastCompleteUtcYear = currentUtcYear - 1;
+
+  function applyQuickRange(year: number, yearToDate: boolean): void {
+    setFromDate(`${year}-01-01`);
+    setToDate(yearToDate ? todayDay() : `${year}-12-31`);
+  }
 
   function downloadDailyCsv(): void {
     if (!report) return;
@@ -349,6 +558,25 @@ export default function StatementsApp() {
       }
     }
     downloadCsv(`kinesis-yield-receipts-${report.source}-${report.range.fromDay}_to_${report.range.toDay}.csv`, rows);
+  }
+
+  function downloadTaxCsv(): void {
+    if (!report || !selectedTaxYear) return;
+    const rows: string[][] = [[
+      'payout_year', 'year_complete_in_range', 'metal', 'payout_date_utc', 'accrual_month', 'amount', 'transaction_id',
+    ]];
+    for (const payout of payoutsForYear(report, selectedTaxYear.year)) {
+      rows.push([
+        selectedTaxYear.year,
+        selectedTaxYear.complete ? 'yes' : 'no',
+        payout.metal,
+        payout.date,
+        payout.accrualMonth,
+        payout.amount,
+        payout.transactionId ?? '',
+      ]);
+    }
+    downloadCsv(`kinesis-yield-tax-year-${selectedTaxYear.year}-${report.source}.csv`, rows);
   }
 
   return (
@@ -436,6 +664,16 @@ export default function StatementsApp() {
             </div>
           </div>
         </form>
+        <div className="date-shortcuts" role="group" aria-label="Quick date ranges">
+          <span className="date-shortcuts-label">Quick range</span>
+          <button type="button" className="button is-small is-white trust-button-secondary" onClick={() => applyQuickRange(lastCompleteUtcYear, false)}>
+            Full {lastCompleteUtcYear} (calendar year)
+          </button>
+          <button type="button" className="button is-small is-white trust-button-secondary" onClick={() => applyQuickRange(currentUtcYear, true)}>
+            {currentUtcYear} year to date
+          </button>
+          <span className="trust-hint date-shortcuts-hint">Sets dates only; then choose “Build report” (live keys) or “View demo data”.</span>
+        </div>
         <p className="trust-hint">
           The range defaults to the last 12 complete accrual months plus the current payout month. Maximum 400 days.
           Yield is paid in the metal itself; &ldquo;expected&rdquo; values below use optional rates you type in — Kinesis&apos;s
@@ -495,6 +733,14 @@ export default function StatementsApp() {
               <span className="metric-sub">Low / high over {report.daily.length} days, daily close</span>
             </div>
           </section>
+
+          <TaxPackSection
+            report={report}
+            selectedYear={selectedTaxYear}
+            onSelect={setTaxYear}
+            onPrint={() => window.print()}
+            onDownload={downloadTaxCsv}
+          />
 
           <section className="box trust-panel" aria-labelledby="value-title">
             <div className="trust-section-head">
@@ -671,6 +917,8 @@ export default function StatementsApp() {
               </div>
             </details>
           </section>
+
+          <PrintReceipt report={report} year={selectedTaxYear} />
         </>
       ) : null}
 
