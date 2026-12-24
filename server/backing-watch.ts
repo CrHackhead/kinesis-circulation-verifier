@@ -426,12 +426,22 @@ export function buildBackingWatchView(input: BuildWatchViewInput): BackingWatchV
     for (const report of input.backing.reports) {
       for (const metal of ['KAU', 'KAG'] as const) {
         const result = report.results[metal];
+        if (result.statedPrecision === 'truncated') {
+          const statedDecimals = result.statedTokens.includes('.') ? result.statedTokens.split('.')[1]!.length : 0;
+          alerts.push({
+            id: `stated-precision-${report.id}-${metal}`,
+            severity: 'info',
+            title: `Precision note: ${metal} printed by truncating the last digit — ${report.label}`,
+            message: `Kinesis prints ${result.statedTokens} ${metal} at ledger ${result.statedLedger}; the replay from this index reads ${result.replayedTokens} ${metal}. The printed figure is the replay truncated at ${statedDecimals} decimals (stated − replay = ${result.statedDelta} ${metal}). This last-digit rounding/precision difference is informational only, not a backing shortfall and not a mismatch: it counts as agreement at printed precision, and coverage uses the replay. No stated figure was changed.`,
+          });
+          continue;
+        }
         if (result.statedAgrees) continue;
         alerts.push({
           id: `stated-disagreement-${report.id}-${metal}`,
           severity: 'warning',
-          title: `Stated ${metal} circulation differs from the replay — ${report.label}`,
-          message: `Kinesis prints ${result.statedTokens} ${metal} at ledger ${result.statedLedger}, while the replay from this index reads ${result.replayedTokens} ${metal} (stated − replay = ${result.statedDelta} ${metal}). Coverage uses the replay. Treat the printed figure as a discrepancy to check with Kinesis; it was not adjusted here.`,
+          title: `Stated ${metal} circulation disagrees with the replay — ${report.label}`,
+          message: `Kinesis prints ${result.statedTokens} ${metal} at ledger ${result.statedLedger}, while the replay from this index reads ${result.replayedTokens} ${metal} (stated − replay = ${result.statedDelta} ${metal}). The difference goes beyond a last-digit truncation at the printed precision. Coverage uses the replay. Treat the printed figure as a discrepancy to check with Kinesis; it was not adjusted here.`,
         });
       }
     }

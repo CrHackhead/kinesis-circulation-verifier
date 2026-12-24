@@ -1285,6 +1285,17 @@
   color: var(--cv-red);
 }
 
+.backing-check.is-precision {
+  background: #eaf1f7;
+  color: #35566f;
+}
+
+.trust-notice.is-info {
+  border-color: #c6d5e4;
+  background: #f5f8fb;
+  color: #2f4a61;
+}
+
 .backing-headroom.is-short {
   color: var(--cv-red);
 }

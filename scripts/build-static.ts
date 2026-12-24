@@ -88,10 +88,13 @@ copyFileSync(path.join(dataDir, 'backing.json'), path.join(staticApiDir, 'backin
 copyFileSync(path.join(OUT, 'tools.html'), path.join(OUT, 'index.html'));
 
 if (!existsSync(path.join(OUT, 'embed.js'))) fail('embed.js was not copied by Vite; check public/embed.js.');
-const agreements = backing.reports.flatMap((report) => ['KAU', 'KAG'].map((metal) => report.results[metal as 'KAU' | 'KAG'].statedAgrees));
-const mismatches = agreements.filter((agrees) => !agrees).length;
+const figures = backing.reports.flatMap((report) => ['KAU', 'KAG'].map((metal) => report.results[metal as 'KAU' | 'KAG']));
+const mismatches = figures.filter((figure) => !figure.statedAgrees).length;
+const precisionNotes = figures.filter((figure) => figure.statedPrecision === 'truncated').length;
 console.log(`[build:static] wrote ${path.relative(ROOT, dataDir)}\\address-check.json (registry ${registry.keyId}, ${registry.payload.entries.length} entries)`);
-console.log(`[build:static] wrote ${path.relative(ROOT, dataDir)}\\backing.json (generated ${backing.generatedAt}; latest ${backing.latest.id}; ${mismatches} of ${agreements.length} stated-token figures flagged as mismatches)`);
+console.log(
+  `[build:static] wrote ${path.relative(ROOT, dataDir)}\\backing.json (generated ${backing.generatedAt}; latest ${backing.latest.id}; ${figures.length - mismatches}/${figures.length} stated-token figures agree at printed precision; ${mismatches} mismatch${mismatches === 1 ? '' : 'es'}; ${precisionNotes} precision note${precisionNotes === 1 ? '' : 's'} for truncated last digits)`,
+);
 console.log(`[build:static] static site ready at ${OUT}`);
 console.log('[build:static] preview with: npm run static:preview  (default http://127.0.0.1:4174/)');
 console.log('[build:static] The static backing figures are a dated snapshot; re-run this build to refresh it.');

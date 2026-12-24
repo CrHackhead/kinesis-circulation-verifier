@@ -149,6 +149,7 @@
     '.sub{font-size:11px;color:#c5d3df;margin:1px 0 0 0}',
     '.sub b{color:#fff;font-weight:650}',
     '.flag{margin-top:8px;padding:5px 7px;border-radius:5px;background:rgba(201,149,43,.15);border:1px solid rgba(201,149,43,.45);font-size:10.5px;color:#f2d9a2;line-height:1.45}',
+    '.precision{margin-top:8px;padding:5px 7px;border-radius:5px;background:rgba(143,165,186,.12);border:1px solid rgba(143,165,186,.32);font-size:10.5px;color:#c9d9e7;line-height:1.45}',
     '.meta{padding:8px 15px;border-top:1px solid #203549;background:#0a1723;font-size:10px;line-height:1.5;color:#9fb3c5;overflow-wrap:anywhere}',
     '.foot{padding:8px 15px;border-top:1px solid #1a2d40;background:#0d1d2c;display:flex;justify-content:space-between;gap:10px;font-size:10.5px;font-weight:650;color:#e6c17a}',
     '.reg .big{font-size:22px;font-weight:720}',
@@ -195,8 +196,11 @@
         var changeText = (tokenChange > 0 ? '+' : tokenChange < 0 ? '−' : '') + Math.abs(tokenChange).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
         rows += '<div class="row"><span class="metal' + (metal === 'KAG' ? ' kag' : '') + '">' + metal + '</span><span class="big">' + pct(result.coveragePct) + '</span><span class="lbl">at audit ledger</span></div>' +
           '<div class="sub"><b>' + pct(today.coveragePct) + '</b> against today’s tokens (' + escapeHtml(changeText) + ' ' + metal + ' since the audit)</div>';
-        if (result.statedAgrees === false) {
-          flags += '<div class="flag">' + metal + ' letter figure differs from the on-chain replay by ' + signed(result.statedDelta) + ' ' + metal + ' — see the evidence page.</div>';
+        if (result.statedPrecision === 'truncated') {
+          var statedDecimals = result.statedTokens.indexOf('.') >= 0 ? result.statedTokens.split('.')[1].length : 0;
+          flags += '<div class="precision">Precision note: ' + metal + ' letter figure truncates the replay at ' + statedDecimals + ' decimals (' + signed(result.statedDelta) + ' ' + metal + '). Counted as agreement; coverage uses the replay.</div>';
+        } else if (!result.statedAgrees) {
+          flags += '<div class="flag">' + metal + ' letter figure disagrees with the on-chain replay by ' + signed(result.statedDelta) + ' ' + metal + ' — see the evidence page.</div>';
         }
       });
       root.innerHTML = shell({

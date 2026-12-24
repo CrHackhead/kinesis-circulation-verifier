@@ -58,6 +58,11 @@ function signedQuantity(value: string | number, decimals = 4): string {
   return `${number < 0 ? '−' : number > 0 ? '+' : ''}${absolute}`;
 }
 
+function decimalsIn(value: string): number {
+  const dot = value.indexOf('.');
+  return dot < 0 ? 0 : value.length - dot - 1;
+}
+
 function formatSpan(ms: number): string {
   if (ms > 0 && ms % 86_400_000 === 0) return `${ms / 86_400_000} day${ms === 86_400_000 ? '' : 's'}`;
   if (ms > 0 && ms % 3_600_000 === 0) return `${ms / 3_600_000} hour${ms === 3_600_000 ? '' : 's'}`;
@@ -116,8 +121,19 @@ function LatestCard({ metal, report, today }: { metal: Metal; report: BackingRep
           <dt>Kinesis stated in its letter</dt>
           <dd>
             {fmt(result.statedTokens, 3)} {metal}{' '}
-            <span className={`backing-check ${result.statedAgrees ? '' : 'is-mismatch'}`}>
-              {result.statedAgrees ? 'rounding match' : `differs by ${signedQuantity(result.statedDelta, 4)}`}
+            <span
+              className={`backing-check ${result.statedPrecision === 'truncated' ? 'is-precision' : result.statedAgrees ? '' : 'is-mismatch'}`}
+              title={
+                result.statedPrecision === 'truncated'
+                  ? 'The letter prints the replay truncated at this precision. Informational only: counted as agreement; coverage uses the replay.'
+                  : undefined
+              }
+            >
+              {result.statedPrecision === 'truncated'
+                ? `truncated at ${decimalsIn(result.statedTokens)} dp`
+                : result.statedAgrees
+                  ? 'rounding match'
+                  : `differs by ${signedQuantity(result.statedDelta, 4)}`}
             </span>
           </dd>
         </div>
@@ -361,7 +377,8 @@ function WatchdogSection({ view, error }: { view: BackingWatchView | null; error
   const state = view.state;
   const coveragePoints = state?.coverageHistory ?? [];
   const latestSnapshot = state?.snapshots[0];
-  const alertCount = view.alerts.length;
+  const warningCount = view.alerts.filter((alert) => alert.severity !== 'info').length;
+  const noteCount = view.alerts.length - warningCount;
   return (
     <section className="box trust-panel" id="watchdog" aria-labelledby="watchdog-title">
       <div className="trust-section-head">
@@ -371,8 +388,14 @@ function WatchdogSection({ view, error }: { view: BackingWatchView | null; error
             Watch the archive — not just the last audit
           </h2>
         </div>
-        <span className={`trust-badge ${alertCount > 0 ? 'is-warning' : state?.lastSuccessAt ? 'is-ok' : 'is-muted'}`}>
-          {alertCount > 0 ? `${alertCount} active alert${alertCount === 1 ? '' : 's'}` : state?.lastSuccessAt ? 'No active alerts' : 'Not run yet'}
+        <span className={`trust-badge ${warningCount > 0 ? 'is-warning' : state?.lastSuccessAt ? (noteCount > 0 ? 'is-muted' : 'is-ok') : 'is-muted'}`}>
+          {warningCount > 0
+            ? `${warningCount} active alert${warningCount === 1 ? '' : 's'}`
+            : state?.lastSuccessAt
+              ? noteCount > 0
+                ? `No warnings · ${noteCount} note${noteCount === 1 ? '' : 's'}`
+                : 'No active alerts'
+              : 'Not run yet'}
         </span>
       </div>
       <p className="trust-lede">
@@ -393,8 +416,11 @@ function WatchdogSection({ view, error }: { view: BackingWatchView | null; error
           ))}
         </ul>
       ) : (
-        <p className="trust-notice is-success">No active watchdog alerts at the configured thresholds.</p>
+        <p className="trust-notice is-success">No active watchdog warnings or notes at the configured thresholds.</p>
       )}
+      {warningCount === 0 && noteCount > 0 ? (
+        <p className="trust-note">Informational notes only — these do not indicate a failed check or a backing shortfall.</p>
+      ) : null}
 
       <div className="watch-status">
         <span>
@@ -547,6 +573,11 @@ export default function BackingApp() {
         METALS.filter((metal) => !report.results[metal].statedAgrees).map((metal) => ({ report, metal, result: report.results[metal] })),
       )
     : [];
+  const precisionNotes = data
+    ? data.reports.flatMap((report) =>
+        METALS.filter((metal) => report.results[metal].statedPrecision === 'truncated').map((metal) => ({ report, metal, result: report.results[metal] })),
+      )
+    : [];
 
   async function copyLink(): Promise<void> {
     try {
@@ -602,11 +633,23 @@ export default function BackingApp() {
 
           {mismatches.length > 0 ? (
             <p className="trust-notice is-warning" role="status">
-              <strong>{mismatches.length} of {data.reports.length * 2} stated token figures differ from the on-chain replay at the printed precision:</strong>{' '}
+              <strong>{mismatches.length} of {data.reports.length * 2} stated token figures disagree with the on-chain replay beyond printed precision:</strong>{' '}
               {mismatches
                 .map(({ report, metal, result }) => `${report.label} ${metal} — letter says ${result.statedTokens}, replay reads ${result.replayedTokens} (stated − replay ${result.statedDelta} ${metal}).`)
                 .join(' ')}{' '}
               The replay is this index’s on-chain reading at the cited ledger and is shown unchanged; the printed figure is not adjusted. Coverage uses the replay.
+            </p>
+          ) : null}
+          {precisionNotes.length > 0 ? (
+            <p className="trust-notice is-info" role="note">
+              <strong>Precision note{precisionNotes.length === 1 ? '' : 's'} — last-digit truncation, counted as agreement at printed precision.</strong>{' '}
+              {precisionNotes
+                .map(
+                  ({ report, metal, result }) =>
+                    `${report.label} ${metal}: the letter prints ${result.statedTokens} ${metal}; the replay reads ${result.replayedTokens} ${metal}. The printed figure is the replay truncated at ${decimalsIn(result.statedTokens)} decimals (${signedQuantity(result.statedDelta, 4)} ${metal} below the 7-decimal replay).`,
+                )
+                .join(' ')}{' '}
+              This is a rounding/precision difference only — not a backing shortfall or a mismatch. No stated figure was changed; coverage uses the replay.
             </p>
           ) : null}
 
@@ -631,8 +674,9 @@ export default function BackingApp() {
             <p className="trust-lede">
               For each audit, Kinesis states the KAU and KAG circulation at the ledger when the inventory report was generated, alongside the audited
               fine-metal weights. Our index independently replays circulation at that ledger from on-chain events and checks it against Kinesis&rsquo;s
-              stated token figure at the printed precision. Coverage = audited fine metal ÷ replayed tokens at that ledger. Where the letter&rsquo;s
-              figure differs from the replay, the row says so; no stated number has been changed to force agreement.
+              stated token figure at the printed precision. Coverage = audited fine metal ÷ replayed tokens at that ledger. A letter figure that truncates
+              the replay at its last printed digit is shown as a precision note and counts as agreement; a difference beyond that would be flagged as a
+              disagreement. No stated number has been changed to force agreement.
             </p>
             <div className="trust-scroll">
               <table className="trust-table backing-table">
@@ -676,9 +720,16 @@ export default function BackingApp() {
                             <span className="backing-cell-sub">ledger {result.statedLedger.toLocaleString('en-US')}</span>
                           </td>
                           <td>
-                            <span className={`trust-badge ${result.statedAgrees ? 'is-ok' : 'is-danger'}`}>
-                              {result.statedAgrees ? 'Replay agrees' : 'Check mismatch'}
+                            <span className={`trust-badge ${result.statedPrecision === 'truncated' ? 'is-muted' : result.statedAgrees ? 'is-ok' : 'is-danger'}`}>
+                              {result.statedPrecision === 'truncated'
+                                ? 'Agrees · truncated'
+                                : result.statedAgrees
+                                  ? 'Replay agrees'
+                                  : 'Check mismatch'}
                             </span>
+                            {result.statedPrecision === 'truncated' ? (
+                              <span className="backing-cell-sub">precision note · Δ {signedQuantity(result.statedDelta, 4)} {metal}</span>
+                            ) : null}
                             {!result.statedAgrees ? (
                               <span className="backing-cell-sub is-warn">Δ {signedQuantity(result.statedDelta, 4)} {metal}</span>
                             ) : null}
@@ -715,7 +766,8 @@ export default function BackingApp() {
             <p className="trust-lede">
               Each figure above is transcribed from the official report page images. The same pages are vendored under <code>/audit/</code> with SHA-256
               hashes pinned in <code>src/backing/audits.ts</code>; <code>npm run backing:verify</code> checks the hashes and every replayed token amount —
-              and exits non-zero when a printed figure does not agree. The official audit archive is at{' '}
+              passing when all figures agree at printed precision (with last-digit truncation shown as an informational precision note) and exiting non-zero
+              only for a disagreement beyond that. The official audit archive is at{' '}
               <a href={data.archiveUrl} target="_blank" rel="noreferrer">kinesis.money/audits</a> (checked {data.archiveCheckedAt}; latest archived audit{' '}
               {latest.label}). Add <code>?audit=2026-10</code> to a link with <code>#evidence</code> to open a specific report.
             </p>
