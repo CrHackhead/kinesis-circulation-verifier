@@ -234,7 +234,7 @@ function TransactionNetworkCard({ network }: { network: TraceTransactionNetwork 
       ) : null}
       {network.truncated ? <p className="trust-note">Only the first 600 operations of this transaction were inspected; counts may be incomplete.</p> : null}
       <p className="trust-note trace-links">
-        Source: official <a href={network.horizonUrl} target="_blank" rel="noreferrer">Horizon transaction record ↗</a>. Supply rule: same classification as the Circulation Verifier and Supply Signals. “Qualifying” does not mean a customer account was credited.
+        Source: official <a href={network.horizonUrl} target="_blank" rel="noreferrer">Horizon transaction record ↗</a>. Supply rule: same classification as Circulation and Supply Signals. “Qualifying” does not mean a customer account was credited.
       </p>
     </section>
   );
@@ -570,7 +570,7 @@ export default function PaymentTraceApp() {
             moved metal on chain. Direction “Received” or “Sent” is relative to the address you looked up.
           </li>
           <li>
-            <strong>Qualifying mint / redemption</strong> — the stricter rule used by the Circulation Verifier and Supply Signals: a native
+            <strong>Qualifying mint / redemption</strong> — the stricter rule used by Circulation and Supply Signals: a native
             create-account or payment from Emission to a non-Root account (mint), or from Hot Wallet to Emission/Root (redemption), with Fee Pool
             operations excluded and failed operations ignored. Only these change the published supply. Other transfers shown here do not.
           </li>

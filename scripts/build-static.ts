@@ -6,7 +6,7 @@
  *   npm run build:static
  *
  * Output: index.html/tools.html, address-check.html, backing.html, assets/,
- * audit/ page images, embed.js, embed-demo.html, and data/:
+ * audit/ page images, and data/:
  *   - address-check.json  signed registry wrapper (public key + signed document);
  *                         verified in the browser with WebCrypto Ed25519.
  *   - backing.json        dated buildBackingResponse() snapshot from the local
@@ -77,17 +77,9 @@ try {
 }
 writeFileSync(path.join(dataDir, 'backing.json'), `${JSON.stringify(backing, null, 2)}\n`, 'utf8');
 
-// 2b) Backend-free data at the live API paths too, so embed.js can use one code path
-//     on a static host (extensionless JSON files; fetch still parses the body).
-const staticApiDir = path.join(OUT, 'api', 'v1');
-mkdirSync(staticApiDir, { recursive: true });
-copyFileSync(path.join(dataDir, 'address-check.json'), path.join(staticApiDir, 'addresses'));
-copyFileSync(path.join(dataDir, 'backing.json'), path.join(staticApiDir, 'backing'));
-
 // 3) Root entry = tools hub (relative asset URLs still resolve from the root).
 copyFileSync(path.join(OUT, 'tools.html'), path.join(OUT, 'index.html'));
 
-if (!existsSync(path.join(OUT, 'embed.js'))) fail('embed.js was not copied by Vite; check public/embed.js.');
 const figures = backing.reports.flatMap((report) => ['KAU', 'KAG'].map((metal) => report.results[metal as 'KAU' | 'KAG']));
 const mismatches = figures.filter((figure) => !figure.statedAgrees).length;
 const precisionNotes = figures.filter((figure) => figure.statedPrecision === 'truncated').length;

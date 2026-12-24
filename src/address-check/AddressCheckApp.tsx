@@ -294,7 +294,7 @@ export default function AddressCheckApp() {
         {registry ? (
           <>
             <p className="trust-lede">
-              Derived from the same four pinned Kinesis accounting accounts per metal that the Circulation Verifier uses
+              Derived from the same four pinned Kinesis accounting accounts per metal that Circulation uses
               (Root, Emission, Hot Wallet, Fee Pool). The list is signed with an Ed25519 key;{' '}
               {STATIC_MODE
                 ? 'your browser verifies the signature and the pinned-address rules before answering any lookup.'

@@ -1,4 +1,4 @@
-# Handoff proposal — “Circulation — Verify”
+# Handoff proposal — Kinesis Community Tools
 
 **Status:** draft, not posted or sent. This file is for the owner to edit, add a public demo/repository URL, and share with Uchiki / the Kinesis team.
 
@@ -39,7 +39,7 @@ The ready-to-post reply, placeholder checklist and attachment guidance are in [F
 
 ### Title
 
-Add a read-only “Circulation — Verify” route for historical snapshots and independent reconciliation
+Add a read-only “Circulation” route for historical snapshots and independent reconciliation
 
 ### Problem
 
@@ -93,7 +93,7 @@ Optional later work:
 
 Suggested wording for repository/forum:
 
-> Circulation Verifier is an independent, read-only project and is not affiliated with or endorsed by Kinesis. It checks the accounting identity defined in Kinesis Horizon's source: native mints from Emission minus native redemptions to Emission/Root, excluding Root and Fee Pool as specified. It does not verify physical bullion backing, external ownership of addresses, or the Bureau Veritas audit. Figures reproduced here are for the stated ledgers and timestamps only.
+> Kinesis Community Tools is an independent, read-only project and is not affiliated with or endorsed by Kinesis. It checks the accounting identity defined in Kinesis Horizon's source: native mints from Emission minus native redemptions to Emission/Root, excluding Root and Fee Pool as specified. It does not verify physical bullion backing, external ownership of addresses, or the Bureau Veritas audit. Figures reproduced here are for the stated ledgers and timestamps only.
 
 ## 8. Files a reviewer should open first
 

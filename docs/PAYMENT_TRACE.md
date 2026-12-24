@@ -7,7 +7,7 @@ At `/payment-trace.html`, paste a **Stellar/Kinesis transaction hash** (64 hex c
 ## The three different things it separates
 
 1. **Native KAU/KAG movement** — a public `payment` of the native asset, a `create_account` starting balance, an `account_merge` (amount not carried in the operation), or the native leg of a path payment (`path_payment_strict_send` / `path_payment_strict_receive`). On the KAU network the native asset is KAU; on KAG it is KAG. These are real on-chain metal movements.
-2. **Qualifying supply event** — the stricter rule shared with the Circulation Verifier and Supply Signals (`src/domain/classify.ts`):
+2. **Qualifying supply event** — the stricter rule shared with Circulation and Supply Signals (`src/domain/classify.ts`):
    - **mint** — native `create_account` or `payment` from Emission to any account except Root;
    - **redemption** — native `payment` from Hot Wallet to Emission or Root;
    - Fee Pool involvement is excluded; failed operations are ignored; merges are diagnostics and not counted; only `create_account` and native `payment` can qualify.

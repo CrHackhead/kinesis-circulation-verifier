@@ -5,11 +5,11 @@ const STATIC_MODE = import.meta.env.VITE_STATIC_TRUST === 'true';
 const TOOLS = [
   {
     href: '/',
-    kicker: 'Verifier',
-    title: 'Circulation Verifier',
+    kicker: 'Supply & accounting',
+    title: 'Circulation',
     description:
       'Check the official supply snapshot, see the accounting behind it, and compare it with an independent replay of every raw mint and redemption.',
-    action: 'Open Circulation Verifier',
+    action: 'Open Circulation',
   },
   {
     href: '/signals.html',
@@ -57,7 +57,7 @@ export default function ToolsApp() {
   const visibleTools = STATIC_MODE ? TOOLS.filter((tool) => tool.href === '/address-check.html' || tool.href === '/backing.html') : TOOLS;
   return (
     <ToolShell
-      kicker={STATIC_MODE ? 'Static trust build · no backend' : 'Circulation Verifier · Kinesis mainnet'}
+      kicker={STATIC_MODE ? 'Static trust build · no backend' : 'Kinesis Community Tools · Kinesis mainnet'}
       title={STATIC_MODE ? 'Static trust tools' : 'Trust tools for Kinesis holders'}
       subtitle={
         STATIC_MODE
@@ -76,19 +76,6 @@ export default function ToolsApp() {
             </span>
           </a>
         ))}
-        {STATIC_MODE ? (
-          <a className="box tool-card tool-card-link" href="./embed-demo.html">
-            <span className="tool-card-kicker">Embed &amp; share</span>
-            <h2 className="tool-card-title">Verification badges</h2>
-            <p className="tool-card-desc">
-              Show a small live badge of the latest backing snapshot or the signed address registry on your own page, with its timestamp and a link
-              back to the evidence. Copy the snippet from the embed demo.
-            </p>
-            <span className="tool-card-open">
-              Open embed demo <span aria-hidden="true">→</span>
-            </span>
-          </a>
-        ) : null}
       </section>
 
       <section className="box trust-panel tools-about">
@@ -96,8 +83,8 @@ export default function ToolsApp() {
         <h2 className="panel-title">Independent prototypes, one accounting rule</h2>
         <p className="trust-lede">
           {STATIC_MODE
-            ? 'This backend-free copy contains Address Check and Backing only. These pages are community prototypes, not affiliated with or endorsed by Kinesis. Address Check is a signed community registry of the pinned protocol accounts; its signature is verified in your browser. Backing transcribes Kinesis’s published audit letters and Bureau Veritas pages and compares them with a dated snapshot of this project’s on-chain replay. Payment Trace, Yield Receipts, Supply Signals and the full Circulation Verifier need the live server.'
-            : 'These pages are community prototypes, not affiliated with or endorsed by Kinesis. The verifier and Supply Signals share one definition of a qualifying KAU/KAG mint or redemption. Address Check is a signed community registry of the pinned protocol accounts. Yield Receipts runs locally and never stores API keys. Backing transcribes Kinesis’s published audit letters and Bureau Veritas pages and shows its evidence.'}
+            ? 'This backend-free copy contains Address Check and Backing only. These pages are community prototypes, not affiliated with or endorsed by Kinesis. Address Check is a signed community registry of the pinned protocol accounts; its signature is verified in your browser. Backing transcribes Kinesis’s published audit letters and Bureau Veritas pages and compares them with a dated snapshot of this project’s on-chain replay. Payment Trace, Yield Receipts, Supply Signals and Circulation need the live server.'
+            : 'These pages are community prototypes, not affiliated with or endorsed by Kinesis. Circulation and Supply Signals share one definition of a qualifying KAU/KAG mint or redemption. Address Check is a signed community registry of the pinned protocol accounts. Yield Receipts runs locally and never stores API keys. Backing transcribes Kinesis’s published audit letters and Bureau Veritas pages and shows its evidence.'}
         </p>
         <p className="trust-note">
           Official sources: <a href="https://kinesis.money/audits/" target="_blank" rel="noreferrer">Kinesis audit archive</a>

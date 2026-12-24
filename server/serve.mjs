@@ -196,7 +196,7 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`Circulation Verifier demo running at http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}`);
+  console.log(`Kinesis Community Tools demo running at http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}`);
   console.log('Serving ./dist · read-only proxy for official KAU/KAG Horizon circulation endpoints');
 });
 

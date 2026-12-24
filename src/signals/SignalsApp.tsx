@@ -576,7 +576,7 @@ function ApiSection() {
         · full contract in <code>docs/SIGNAL_API.md</code>.
       </p>
       <p className="signals-api-note signals-api-foot">
-        Indexing rule: the same published Kinesis definition used by the Circulation Verifier — native mints from
+        Indexing rule: the same published Kinesis definition used by Circulation — native mints from
         Emission and redemptions to Emission/Root, excluding the Fee Pool, failed operations and non-native payments.
         This is an independent prototype, not affiliated with or endorsed by Kinesis.
       </p>
@@ -599,7 +599,7 @@ function UnavailablePanel({ message, onRetry }: { message: string; onRetry: () =
           Try again
         </button>
         <a href="/" className="button is-small is-white">
-          Back to Circulation Verifier
+          Back to Circulation
         </a>
       </div>
     </section>
@@ -649,7 +649,7 @@ export default function SignalsApp() {
       <footer className="site-footer">
         <div className="container footer-inner">
           <p>
-            <strong>Supply Signals</strong> is part of Circulation Verifier, an independent, read-only project that is
+            <strong>Supply Signals</strong> is part of Kinesis Community Tools, an independent, read-only project that is
             not affiliated with or endorsed by Kinesis. No wallet connection, cookies or analytics.
           </p>
           <p>

@@ -2,7 +2,7 @@
   "name": "kinesis-circulation-verifier",
   "version": "0.4.1",
   "private": true,
-  "description": "Independent Kinesis circulation verifier and Supply Signals: an incremental mint/redemption index with an open read API and signed webhooks.",
+  "description": "Independent Kinesis community tools: circulation verification, Supply Signals, payment trace, address checks, yield receipts and backing evidence.",
   "type": "module",
   "license": "MIT",
   "engines": {

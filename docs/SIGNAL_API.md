@@ -1,6 +1,6 @@
 # Supply Signals — API, webhooks and operations
 
-**Status:** working prototype, part of the independent Circulation Verifier project. Not affiliated with or endorsed by Kinesis.
+**Status:** working prototype, part of the independent Kinesis Community Tools project. Not affiliated with or endorsed by Kinesis.
 
 Supply Signals is the second feature of this repository. The verifier answers “does the published circulation match a replay of every raw operation?”. Supply Signals turns that same replay into a small public utility:
 
@@ -25,7 +25,7 @@ npm run demo          # builds the UI and starts everything on http://127.0.0.1:
 
 Open:
 
-- `http://127.0.0.1:4173/` — Circulation Verifier (existing page, now links to Supply Signals)
+- `http://127.0.0.1:4173/` — Circulation (existing page, now links to Supply Signals)
 - `http://127.0.0.1:4173/signals.html` — Supply Signals view
 - `http://127.0.0.1:4173/api/v1` — API discovery / endpoint list
 - `http://127.0.0.1:4173/healthz` — liveness + per-metal index state

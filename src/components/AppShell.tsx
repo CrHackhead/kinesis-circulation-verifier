@@ -15,7 +15,7 @@ const LIVE_NAV: NavGroup[] = [
   {
     label: 'Verification',
     items: [
-      { href: '/', label: 'Circulation Verifier' },
+      { href: '/', label: 'Circulation' },
       { href: '/signals.html', label: 'Supply Signals' },
       { href: '/backing.html', label: 'Backing' },
     ],
@@ -28,10 +28,6 @@ const LIVE_NAV: NavGroup[] = [
       { href: '/statements.html', label: 'Yield Receipts' },
     ],
   },
-  {
-    label: 'Share',
-    items: [{ href: '/embed-demo.html', label: 'Embed badges' }],
-  },
 ];
 
 const STATIC_NAV: NavGroup[] = [
@@ -42,10 +38,6 @@ const STATIC_NAV: NavGroup[] = [
   {
     label: 'Tools',
     items: [{ href: './address-check.html', label: 'Address Check' }],
-  },
-  {
-    label: 'Share',
-    items: [{ href: './embed-demo.html', label: 'Embed badges' }],
   },
 ];
 
@@ -96,8 +88,8 @@ export function AppShell({
     <>
       <BrandMark size={30} />
       <span className="app-home-copy">
-        <span className="app-home-name">Circulation Verifier</span>
-        <span className="app-home-tagline">Independent Kinesis checks</span>
+        <span className="app-home-name">Kinesis Community Tools</span>
+        <span className="app-home-tagline">Independent, read-only checks</span>
       </span>
     </>
   );
@@ -110,11 +102,11 @@ export function AppShell({
       <header className="app-topbar">
         <div className="app-topbar-inner">
           {onHome ? (
-            <button type="button" className="app-home" onClick={onHome} aria-label="Circulation Verifier — home">
+            <button type="button" className="app-home" onClick={onHome} aria-label="Kinesis Community Tools — home">
               {brand}
             </button>
           ) : (
-            <a className="app-home" href={homeHref} aria-label="Circulation Verifier — home">
+            <a className="app-home" href={homeHref} aria-label="Kinesis Community Tools — home">
               {brand}
             </a>
           )}
