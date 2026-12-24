@@ -1,4 +1,4 @@
-# Backing — Verify: audited metal vs on-chain circulation
+# Backing: audited metal vs on-chain circulation
 
 **Status:** working prototype over four published Kinesis audits, newest first: **October 2026**, April 2026, October 2025, April 2025. Independent and not affiliated with Kinesis. The metal figures are a transcription of official page images; token circulation is replayed from this project’s on-chain index. Not a new audit and not proof that every bar, vault or insurance policy is valid.
 
@@ -8,7 +8,7 @@ Open `/backing.html` (or `GET /api/v1/backing`). The page shows the latest audit
 
 For each published audit Kinesis states the audited fine metal in its letter / Bureau Veritas report (KAU in grams, KAG in troy ounces), the token circulation and ledger number at the inventory-report date, and Kinesis’s unit basis: **1 KAU = 1 g fine gold; 1 KAG = 1 ozt fine silver**.
 
-Backing Verify checks:
+Backing checks:
 
 1. **Replay vs statement** — does replayed on-chain circulation at the cited ledger agree with Kinesis’s stated token figure at the precision Kinesis printed it?
 2. **Coverage** — `audited fine metal ÷ replayed tokens at that ledger`, shown as a percent and as fine metal above/below tokens.

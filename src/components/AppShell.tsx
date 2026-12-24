@@ -17,16 +17,15 @@ const LIVE_NAV: NavGroup[] = [
     items: [
       { href: '/', label: 'Circulation Verifier' },
       { href: '/signals.html', label: 'Supply Signals' },
+      { href: '/backing.html', label: 'Backing' },
     ],
   },
   {
     label: 'Tools',
     items: [
-      { href: '/tools.html', label: 'All tools' },
       { href: '/payment-trace.html', label: 'Payment Trace' },
       { href: '/address-check.html', label: 'Address Check' },
       { href: '/statements.html', label: 'Yield Receipts' },
-      { href: '/backing.html', label: 'Backing — Verify' },
     ],
   },
   {
@@ -37,13 +36,16 @@ const LIVE_NAV: NavGroup[] = [
 
 const STATIC_NAV: NavGroup[] = [
   {
-    label: 'Static tools',
-    items: [
-      { href: './tools.html', label: 'All tools' },
-      { href: './address-check.html', label: 'Address Check' },
-      { href: './backing.html', label: 'Backing — Verify' },
-      { href: './embed-demo.html', label: 'Embed badges' },
-    ],
+    label: 'Verification',
+    items: [{ href: './backing.html', label: 'Backing' }],
+  },
+  {
+    label: 'Tools',
+    items: [{ href: './address-check.html', label: 'Address Check' }],
+  },
+  {
+    label: 'Share',
+    items: [{ href: './embed-demo.html', label: 'Embed badges' }],
   },
 ];
 

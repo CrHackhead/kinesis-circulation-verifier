@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Build the backend-free static trust copies of Address Check + Backing Verify
+ * Build the backend-free static trust copies of Address Check + Backing
  * into dist-static/.
  *
  *   npm run build:static
@@ -36,7 +36,7 @@ function fail(message: string): never {
   process.exit(1);
 }
 
-console.log('[build:static] building Address Check + Backing Verify (mode static)');
+console.log('[build:static] building Address Check + Backing (mode static)');
 const viteBin = path.join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
 if (!existsSync(viteBin)) fail(`Vite was not found at ${viteBin}. Run npm ci first.`);
 const vite = spawnSync(process.execPath, [viteBin, 'build', '--mode', 'static'], { cwd: ROOT, stdio: 'inherit' });
@@ -61,7 +61,7 @@ if (!evidence.ok) {
 }
 if (!existsSync(DB_FILE)) {
   fail(
-    `No local index at ${DB_FILE}. Seed or sync Supply Signals first (npm run signal:seed) or set SIGNAL_DATA_DIR, then re-run npm run build:static. The static Backing Verify copy needs the on-chain replay snapshot.`,
+    `No local index at ${DB_FILE}. Seed or sync Supply Signals first (npm run signal:seed) or set SIGNAL_DATA_DIR, then re-run npm run build:static. The static Backing copy needs the on-chain replay snapshot.`,
   );
 }
 const db = openSignalDb(DB_FILE);

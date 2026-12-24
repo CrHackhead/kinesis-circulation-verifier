@@ -1,4 +1,4 @@
-/* Trust tools (tools index, Address Check, Yield Receipts, Backing Verify).
+/* Trust tools (tools index, Address Check, Yield Receipts, Backing).
    Extends the Circulation Verifier's Bulma/navy design language. */
 
 .tool-shell {
@@ -823,7 +823,7 @@
 }
 
 /* -------------------------------------------------------------------------
-   Backing Verify
+   Backing
    ------------------------------------------------------------------------- */
 
 .backing-grid {

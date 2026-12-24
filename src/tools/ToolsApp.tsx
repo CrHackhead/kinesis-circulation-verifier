@@ -46,10 +46,10 @@ const TOOLS = [
   {
     href: '/backing.html',
     kicker: 'Reserves evidence',
-    title: 'Backing — Verify',
+    title: 'Backing',
     description:
       'Audited fine gold and silver weights from Kinesis’s published reports compared with independently replayed on-chain circulation at the cited inventory ledgers.',
-    action: 'Open Backing — Verify',
+    action: 'Open Backing',
   },
 ];
 
@@ -61,7 +61,7 @@ export default function ToolsApp() {
       title={STATIC_MODE ? 'Static trust tools' : 'Trust tools for Kinesis holders'}
       subtitle={
         STATIC_MODE
-          ? 'A backend-free copy of Address Check and Backing — Verify. The signed address registry is verified, and lookups run, entirely in your browser; backing figures come from a dated generated snapshot. Serve these files from any static host you trust.'
+          ? 'A backend-free copy of Address Check and Backing. The signed address registry is verified, and lookups run, entirely in your browser; backing figures come from a dated generated snapshot. Serve these files from any static host you trust.'
           : 'Independent, read-only tools that make Kinesis accounting, addresses, yield and audit evidence easier to inspect. Each tool says plainly what it can and cannot prove.'
       }
     >
@@ -96,8 +96,8 @@ export default function ToolsApp() {
         <h2 className="panel-title">Independent prototypes, one accounting rule</h2>
         <p className="trust-lede">
           {STATIC_MODE
-            ? 'This backend-free copy contains Address Check and Backing — Verify only. These pages are community prototypes, not affiliated with or endorsed by Kinesis. Address Check is a signed community registry of the pinned protocol accounts; its signature is verified in your browser. Backing — Verify transcribes Kinesis’s published audit letters and Bureau Veritas pages and compares them with a dated snapshot of this project’s on-chain replay. Payment Trace, Yield Receipts, Supply Signals and the full Circulation Verifier need the live server.'
-            : 'These pages are community prototypes, not affiliated with or endorsed by Kinesis. The verifier and Supply Signals share one definition of a qualifying KAU/KAG mint or redemption. Address Check is a signed community registry of the pinned protocol accounts. Yield Receipts runs locally and never stores API keys. Backing — Verify transcribes Kinesis’s published audit letters and Bureau Veritas pages and shows its evidence.'}
+            ? 'This backend-free copy contains Address Check and Backing only. These pages are community prototypes, not affiliated with or endorsed by Kinesis. Address Check is a signed community registry of the pinned protocol accounts; its signature is verified in your browser. Backing transcribes Kinesis’s published audit letters and Bureau Veritas pages and compares them with a dated snapshot of this project’s on-chain replay. Payment Trace, Yield Receipts, Supply Signals and the full Circulation Verifier need the live server.'
+            : 'These pages are community prototypes, not affiliated with or endorsed by Kinesis. The verifier and Supply Signals share one definition of a qualifying KAU/KAG mint or redemption. Address Check is a signed community registry of the pinned protocol accounts. Yield Receipts runs locally and never stores API keys. Backing transcribes Kinesis’s published audit letters and Bureau Veritas pages and shows its evidence.'}
         </p>
         <p className="trust-note">
           Official sources: <a href="https://kinesis.money/audits/" target="_blank" rel="noreferrer">Kinesis audit archive</a>
