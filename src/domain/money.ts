@@ -88,8 +88,13 @@ export function parseLedger(value: string | number): number {
   return parsed;
 }
 
+/**
+ * Ledger numbers are plain identifiers, not quantities: report them as digits
+ * with no thousands separators (for example `46115280`, never `46,115,280`).
+ * Use `groupThousands`/`toLocaleString` only for counts.
+ */
 export function formatLedger(ledger: number): string {
-  return groupThousands(String(ledger));
+  return String(ledger);
 }
 
 /** ISO-8601 UTC without milliseconds, for the audit tables. */

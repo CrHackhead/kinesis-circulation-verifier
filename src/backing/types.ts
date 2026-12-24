@@ -53,6 +53,17 @@ export interface BackingAudit {
   documents: BackingDocumentPage[];
 }
 
+/**
+ * How a letter's printed token figure relates to the replay at the letter's
+ * printed number of decimal places:
+ * - 'rounded'   — equals round-half-up of the replay (the normal case);
+ * - 'truncated' — equals the replay cut off at that precision and is one
+ *                 last-digit unit below round-half-up; an informational
+ *                 precision note, still counted as agreement;
+ * - 'mismatch'  — neither; a genuine stated-figure disagreement.
+ */
+export type BackingStatedPrecision = 'rounded' | 'truncated' | 'mismatch';
+
 export interface BackingMetalResult {
   metal: Metal;
   fine: string;
@@ -64,7 +75,9 @@ export interface BackingMetalResult {
   replayedTokens: string;
   replayedAtLedger: number;
   replayedTimestamp: string;
-  /** True when the replayed amount agrees with the stated token figure at its printed precision. */
+  /** Classification at the letter's printed precision. See BackingStatedPrecision. */
+  statedPrecision: BackingStatedPrecision;
+  /** True at printed precision: 'rounded' or the informational 'truncated' case. False only for 'mismatch'. */
   statedAgrees: boolean;
   /** Stated tokens minus the seven-decimal replay, signed (for example "-0.0006000" when the letter prints lower). */
   statedDelta: string;

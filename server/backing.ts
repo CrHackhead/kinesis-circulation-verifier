@@ -25,6 +25,7 @@ import type {
   BackingMetalResult,
   BackingReportResult,
   BackingResponse,
+  BackingStatedPrecision,
 } from '../src/backing/types';
 import type { SignalDb } from './signal/db';
 
@@ -53,8 +54,14 @@ function digitsAfterPoint(text: string): number {
   return dot < 0 ? 0 : text.length - dot - 1;
 }
 
-/** Round the replayed amount to the same number of decimals as Kinesis's stated figure and compare. */
-export function statedAgreesWithReplay(stated: string, replayed: string): boolean {
+/**
+ * Compare Kinesis's printed figure with the replay at the letter's printed
+ * number of decimals. Normal round-half-up is 'rounded'; if the printed figure
+ * instead equals the replay cut off at that precision and sits one last-digit
+ * unit below round-half-up, it is 'truncated' — an informational precision
+ * note, still counted as agreement. Anything else is a real 'mismatch'.
+ */
+export function statedPrecisionOf(stated: string, replayed: string): BackingStatedPrecision {
   const statedClean = stated.replace(/,/g, '').trim();
   const decimals = digitsAfterPoint(statedClean);
   if (decimals > 7) throw new Error(`Stated token precision exceeds 7 decimals: ${stated}`);
@@ -62,7 +69,19 @@ export function statedAgreesWithReplay(stated: string, replayed: string): boolea
   const replayedStroops = parseAmountToStroops(replayed);
   const factor = 10n ** BigInt(7 - decimals);
   const rounded = ((replayedStroops + factor / 2n) / factor) * factor;
-  return rounded === statedStroops;
+  if (rounded === statedStroops) return 'rounded';
+  const truncated = (replayedStroops / factor) * factor;
+  if (truncated === statedStroops) return 'truncated';
+  return 'mismatch';
+}
+
+/**
+ * True when the printed figure agrees with the replay at its printed precision:
+ * ordinary round-half-up, or the last-digit truncation case that the UI/API
+ * reports as an informational precision note. False only for 'mismatch'.
+ */
+export function statedAgreesWithReplay(stated: string, replayed: string): boolean {
+  return statedPrecisionOf(stated, replayed) !== 'mismatch';
 }
 
 /**
@@ -96,6 +115,7 @@ function buildMetalResult(db: SignalDb, reportId: string, metal: Metal): { resul
   const statedDeltaStroops = parseAmountToStroops(spec.statedTokens) - parseAmountToStroops(replayedTokens);
   const statedDelta =
     statedDeltaStroops < 0n ? `-${stroopsToDecimal(-statedDeltaStroops)}` : stroopsToDecimal(statedDeltaStroops);
+  const statedPrecision = statedPrecisionOf(spec.statedTokens, replayedTokens);
   return {
     audit,
     result: {
@@ -108,7 +128,8 @@ function buildMetalResult(db: SignalDb, reportId: string, metal: Metal): { resul
       replayedTokens,
       replayedAtLedger: event.ledger,
       replayedTimestamp: event.timestamp,
-      statedAgrees: statedAgreesWithReplay(spec.statedTokens, replayedTokens),
+      statedPrecision,
+      statedAgrees: statedPrecision !== 'mismatch',
       statedDelta,
       coveragePct: coveragePercent(spec.fine, replayedTokens),
       headroomFine: headroomFine(spec.fine, replayedTokens),

@@ -19,8 +19,8 @@ The prototype walks the official KAU and KAG Horizon operation history in ledger
 
 At the 23 December 2026 run it reproduced the October 2026 audit ledgers exactly:
 
-- **KAU at ledger 46,115,280:** 134,016,199.8726000 − 131,277,569.7802000 = **2,738,630.0924000 KAU**
-- **KAG at ledger 46,138,190:** 10,708,075.6627000 − 7,035,935.2151000 = **3,672,140.4476000 KAG**
+- **KAU at ledger 46115280:** 134,016,199.8726000 − 131,277,569.7802000 = **2,738,630.0924000 KAU**
+- **KAG at ledger 46138190:** 10,708,075.6627000 − 7,035,935.2151000 = **3,672,140.4476000 KAG**
 
 The full scan processed 369,176 successful KAU operations (178,677 qualifying mint/redemption events) and 50,898 KAG operations (10,593 events). Both audit snapshots and the latest qualifying snapshots then matched Horizon at all seven decimals. No qualifying merge cases appeared.
 

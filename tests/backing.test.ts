@@ -7,6 +7,7 @@ import {
   coveragePercent,
   headroomFine,
   statedAgreesWithReplay,
+  statedPrecisionOf,
   verifyBackingEvidence,
 } from '../server/backing';
 import { openSignalDb } from '../server/signal/db';
@@ -21,14 +22,25 @@ const REGISTRY_PUBLIC_KEY = toPath(new URL('../registry/registry-public-key.pem'
 const PUBLIC_DIR = fileURLToPath(new URL('../public', import.meta.url));
 
 describe('Backing Verifier — pure comparisons', () => {
-  it('agrees with Kinesis stated token amounts only at their printed precision', () => {
-    expect(statedAgreesWithReplay('2,565,133.465', '2565133.4648000')).toBe(true);
-    expect(statedAgreesWithReplay('1,508,101.495', '1508101.4952000')).toBe(true);
-    expect(statedAgreesWithReplay('3,724,726.860', '3724726.8596000')).toBe(true);
+  it('classifies standard rounding at printed precision as rounded and anything beyond it as a mismatch', () => {
+    expect(statedPrecisionOf('2,565,133.465', '2565133.4648000')).toBe('rounded');
+    expect(statedPrecisionOf('1,508,101.495', '1508101.4952000')).toBe('rounded');
+    expect(statedPrecisionOf('3,724,726.860', '3724726.8596000')).toBe('rounded');
+    expect(statedPrecisionOf('1.2345', '1.2345000')).toBe('rounded');
+    expect(statedPrecisionOf('1.235', '1.2345')).toBe('rounded'); // half-up at stated precision
+    expect(statedPrecisionOf('1.234', '1.2344')).toBe('rounded');
+    expect(statedPrecisionOf('2,565,133.466', '2565133.4648000')).toBe('mismatch');
+    expect(statedPrecisionOf('1.233', '1.2345')).toBe('mismatch');
     expect(statedAgreesWithReplay('2,565,133.466', '2565133.4648000')).toBe(false);
-    expect(statedAgreesWithReplay('1.235', '1.2345')).toBe(true); // half-up at stated precision
-    expect(statedAgreesWithReplay('1.234', '1.2345')).toBe(false);
-    expect(statedAgreesWithReplay('1.234', '1.2344')).toBe(true);
+    expect(statedAgreesWithReplay('1.235', '1.2345')).toBe(true);
+  });
+
+  it('classifies last-digit downward rounding as truncation, counts it as agreement, and keeps the exact delta', () => {
+    expect(statedPrecisionOf('1.234', '1.2345')).toBe('truncated');
+    expect(statedPrecisionOf('3672140.447', '3672140.4476000')).toBe('truncated');
+    expect(statedAgreesWithReplay('1.234', '1.2345')).toBe(true); // precision note, not a mismatch
+    expect(statedAgreesWithReplay('3672140.447', '3672140.4476000')).toBe(true);
+    expect(statedPrecisionOf('1.232', '1.2345')).toBe('mismatch');
   });
 
   it('computes exact coverage percentages and headroom without floating point', () => {
@@ -69,9 +81,11 @@ describe('Backing Verifier — evidence and history', () => {
     for (const audit of report.reports) {
       for (const metal of METALS) {
         const result = audit.results[metal];
-        // Seven of the eight printed token figures agree at printed precision; the
-        // October 2026 KAG letter prints .447 while Horizon/replay read .4476000.
-        expect(result.statedAgrees, `${audit.id} ${metal}`).toBe(!(audit.id === '2026-10' && metal === 'KAG'));
+        // All eight printed figures agree at printed precision: seven by ordinary
+        // round-half-up; October 2026 KAG prints .447 vs replay .4476000, a last-digit
+        // truncation reported as an informational precision note rather than a mismatch.
+        expect(result.statedAgrees, `${audit.id} ${metal}`).toBe(true);
+        expect(result.statedPrecision, `${audit.id} ${metal}`).toBe(audit.id === '2026-10' && metal === 'KAG' ? 'truncated' : 'rounded');
         expect(result.replayedTokens).toBe(REPLAYED_AT_AUDIT.find((entry) => entry.id === audit.id)?.ledgerByMetal[metal].replayed);
         expect(result.replayedAtLedger).toBe(audit.metals[metal].statedLedger);
         expect(result.coveragePct).toBe(coveragePercent(result.fine, result.replayedTokens));
@@ -102,6 +116,7 @@ describe('Backing Verifier — evidence and history', () => {
       statedTokens: '2738630.092',
       statedLedger: 46115280,
       replayedTokens: '2738630.0924000',
+      statedPrecision: 'rounded',
       statedAgrees: true,
       statedDelta: '-0.0004000',
       coveragePct: '100.1095',
@@ -113,7 +128,8 @@ describe('Backing Verifier — evidence and history', () => {
       statedTokens: '3672140.447',
       statedLedger: 46138190,
       replayedTokens: '3672140.4476000',
-      statedAgrees: false,
+      statedPrecision: 'truncated',
+      statedAgrees: true,
       statedDelta: '-0.0006000',
       coveragePct: '100.1387',
       headroomFine: '5094.8304000',

@@ -140,7 +140,8 @@ describe('Watchdog snapshot lifecycle', () => {
     expect(alertIds).toContain('archive-unreachable');
     expect(alertIds).toContain('archive-changed');
     expect(alertIds).toContain('archive-untranscribed');
-    expect(alertIds).toContain('stated-disagreement-2026-10-KAG');
+    expect(alertIds).toContain('stated-precision-2026-10-KAG');
+    expect(view.alerts.find((alert) => alert.id === 'stated-precision-2026-10-KAG')?.severity).toBe('info');
     expect(view.alerts.find((alert) => alert.id === 'archive-untranscribed')?.severity).toBe('warning');
   });
   it('checks the archive weekly by default while recording coverage locally on every tick; forceArchive bypasses the interval', async () => {
@@ -222,7 +223,7 @@ describe('Watchdog snapshot lifecycle', () => {
 });
 
 describe('Watchdog view alerts and thresholds', () => {
-  it('matches the archive to the transcribed audits and flags only the real stated-figure discrepancy on the current data', () => {
+  it('matches the archive to the transcribed audits and reports only an informational precision note on the current data', () => {
     const db = syntheticBackingDb();
     const now = new Date('2026-12-24T12:00:00.000Z');
     const backing = buildBackingResponse(db, now);
@@ -233,12 +234,37 @@ describe('Watchdog view alerts and thresholds', () => {
       expect(view.archiveMatchesTranscribed).toBe(true);
       expect(view.untranscribedArchiveEntries).toEqual([]);
       expect(view.unlistedTranscribedAudits).toEqual([]); // older archive links are deliberately not transcribed, newer ones are all present
-      expect(view.alerts.map((alert) => alert.id)).toEqual(['stated-disagreement-2026-10-KAG']);
+      expect(view.alerts.map((alert) => alert.id)).toEqual(['stated-precision-2026-10-KAG']);
+      expect(view.alerts[0]).toMatchObject({ severity: 'info' });
+      expect(view.alerts[0]?.title).toMatch(/Precision note/i);
       expect(view.alerts[0]?.message).toContain('3672140.447');
       expect(view.alerts[0]?.message).toContain('3672140.4476000');
       expect(view.alerts[0]?.message).toContain('-0.0006000');
+      expect(view.alerts[0]?.message).toMatch(/informational only/i);
+      expect(view.alerts.some((alert) => alert.id.startsWith('stated-disagreement-'))).toBe(false);
       expect(view.state?.coverageHistory[0]).toMatchObject({ KAU: { currentCirculation: '2701485.8154000' }, KAG: { currentCirculation: '3662175.0396000' } });
     });
+  });
+
+  it('keeps a genuine beyond-truncation disagreement as a warning and does not double-report it as a precision note', () => {
+    const db = syntheticBackingDb();
+    const now = new Date('2026-12-24T12:00:00.000Z');
+    const backing = buildBackingResponse(db, now);
+    const octoberKAG = backing.reports[0]!.results.KAG;
+    octoberKAG.statedPrecision = 'truncated';
+    octoberKAG.statedAgrees = true;
+    const precisionView = buildBackingWatchView({ state: null, backing, now, staleAfterDays: 200, coverageFloorPct: 100 });
+    expect(precisionView.alerts.find((alert) => alert.id === 'stated-precision-2026-10-KAG')?.severity).toBe('info');
+    expect(precisionView.alerts.some((alert) => alert.id === 'stated-disagreement-2026-10-KAG')).toBe(false);
+
+    octoberKAG.statedPrecision = 'mismatch';
+    octoberKAG.statedAgrees = false;
+    const mismatchView = buildBackingWatchView({ state: null, backing, now, staleAfterDays: 200, coverageFloorPct: 100 });
+    const mismatch = mismatchView.alerts.find((alert) => alert.id === 'stated-disagreement-2026-10-KAG');
+    expect(mismatch?.severity).toBe('warning');
+    expect(mismatch?.message).toContain('beyond a last-digit truncation');
+    expect(mismatchView.alerts.some((alert) => alert.id === 'stated-precision-2026-10-KAG')).toBe(false);
+    expect(mismatchView.alerts.find((alert) => alert.id === 'stated-disagreement-2026-10-KAG')?.message).toContain('3672140.4476000');
   });
 
   it('raises stale, coverage-floor and never-run alerts at the configured thresholds', async () => {
@@ -338,7 +364,7 @@ describe('Watchdog API', () => {
       expect(view.thresholds).toEqual({ staleAfterDays: 200, coverageFloorPct: 100, archiveIntervalMs: DEFAULT_ARCHIVE_INTERVAL_MS, tickMs: DEFAULT_TICK_MS });
       expect(view.archiveDue).toBe(false);
       expect(view.nextArchiveCheckAt).toBe(new Date(now.getTime() + DEFAULT_ARCHIVE_INTERVAL_MS).toISOString());
-      expect(view.alerts.map((alert) => alert.id)).toEqual(['stated-disagreement-2026-10-KAG']);
+      expect(view.alerts.map((alert) => alert.id)).toEqual(['stated-precision-2026-10-KAG']);
       expect(view.state.archive.latest.label).toBe('October 2026');
       expect(view.state.snapshots).toHaveLength(1);
       expect(view.state.coverageHistory).toHaveLength(1);

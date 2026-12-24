@@ -61,7 +61,9 @@ describe('ledgers and timestamps', () => {
   });
 
   it('formats ledger and UTC display consistently', () => {
-    expect(formatLedger(46115280)).toBe('46,115,280');
+    expect(formatLedger(46115280)).toBe('46115280');
+    expect(formatLedger(46138190)).toBe('46138190');
+    expect(formatLedger(46115280)).not.toContain(',');
     expect(formatUtcTimestamp('2026-10-23T02:57:41Z')).toBe('2026-10-23 02:57:41 UTC');
     expect(formatUtcTimestamp('not-a-date')).toBe('not-a-date');
   });

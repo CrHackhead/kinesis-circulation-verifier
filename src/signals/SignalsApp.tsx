@@ -346,7 +346,7 @@ function SupplyCard({ metal }: { metal: SupplyMetal }) {
             <span style={{ width: `${progress}%` }} />
           </div>
           <p className="signal-progress-note">
-            {formatLedger(metal.progress.pagesProcessed)} pages · {formatLedger(metal.progress.operationsProcessed)}{' '}
+            {metal.progress.pagesProcessed.toLocaleString('en-US')} pages · {metal.progress.operationsProcessed.toLocaleString('en-US')}{' '}
             operations scanned · target ledger {metal.targetLedger ? formatLedger(metal.targetLedger) : 'pending'}
           </p>
         </div>
