@@ -6,6 +6,7 @@ import { openSignalDb } from '../server/signal/db';
 import {
   buildSignedHeaders,
   kinesisGet,
+  nextNonce,
   parseOhlcPayload,
   signKinesisRequest,
   statementPath,
@@ -49,15 +50,42 @@ describe('Kinesis API client', () => {
     expect(headers['x-api-key']).toBe('pk');
     expect(headers['x-nonce']).toBe('1700000000000');
     expect(headers['x-signature']).toBe(expected);
+    expect(headers['Content-Type']).toBe('application/json');
+
+    // Same-millisecond starts must never reuse an X-Nonce.
+    const base = 4_000_000_000_000;
+    const first = Number(nextNonce(base));
+    const second = Number(nextNonce(base));
+    const third = Number(nextNonce(base + 10));
+    expect(first).toBeGreaterThanOrEqual(base);
+    expect(second).toBeGreaterThan(first);
+    expect(third).toBeGreaterThan(second);
+    expect(String(third)).toMatch(/^\d{13}$/);
   });
 
-  it('includes the query string in the signed statement path', () => {
+  it('sends the statement query string but signs only the path without it', async () => {
     const path = statementPath('2026-01-01T00:00:00.000Z', '2026-03-31T23:59:59.999Z', 'KAU');
     expect(path).toMatch(/^\/v1\/exchange\/reporting\/account-balance-statement\?/);
     const params = new URL(`https://x${path}`).searchParams;
     expect(params.get('fromDate')).toBe('2026-01-01T00:00:00.000Z');
     expect(params.get('toDate')).toBe('2026-03-31T23:59:59.999Z');
     expect(params.get('currencyCode')).toBe('KAU');
+
+    let capturedUrl: URL | null = null;
+    let capturedHeaders: Headers | null = null;
+    const fakeFetch = (async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      capturedUrl = new URL(typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url);
+      capturedHeaders = new Headers(init?.headers);
+      return Response.json({ data: [] });
+    }) as typeof fetch;
+    await kinesisGet({ publicKey: 'pk_test_public', privateKey: 'sk_test_private', path }, { fetchImpl: fakeFetch, now: () => new Date('2026-04-05T12:00:00.000Z') });
+    expect(capturedUrl).not.toBeNull();
+    expect(capturedUrl!.searchParams.get('currencyCode')).toBe('KAU');
+    const nonce = capturedHeaders!.get('x-nonce')!;
+    const pathnameOnly = signKinesisRequest('sk_test_private', { nonce, method: 'GET', path: '/v1/exchange/reporting/account-balance-statement' });
+    const withQuery = signKinesisRequest('sk_test_private', { nonce, method: 'GET', path });
+    expect(capturedHeaders!.get('x-signature')).toBe(pathnameOnly);
+    expect(capturedHeaders!.get('x-signature')).not.toBe(withQuery);
   });
 
   it('parses public OHLC candles into date → close strings and skips unusable rows', () => {
@@ -203,11 +231,17 @@ describe('Yield receipt calculations', () => {
 describe('Statements service and HTTP route', () => {
   it('uses signed read-only GET requests for a live report and never echoes the keys', async () => {
     const accountRequests: Array<{ url: URL; headers: Headers; method: string }> = [];
+    let inFlight = 0;
+    let maxInFlight = 0;
     const liveFetch = (async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
       const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url);
       if (url.origin === 'https://fastapi.kinesis.money') return fakeOhlc(input, init);
       if (url.origin !== 'https://client-api.kinesis.money') return new Response('unexpected host', { status: 404 });
       accountRequests.push({ url, headers: new Headers(init?.headers), method: String(init?.method ?? 'GET') });
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise((resolve) => setTimeout(resolve, 8));
+      inFlight -= 1;
       if (url.pathname === '/v1/exchange/holdings') {
         return Response.json({ KAU: { available: 100.5, allocatedOnExchange: 25 }, KAG: { available: 20.12, allocatedOnExchange: 0 }, USD: { available: 42.0, allocatedOnExchange: 0 } });
       }
@@ -247,16 +281,31 @@ describe('Statements service and HTTP route', () => {
     expect(report.eligibility.observations.join(' ')).toMatch(/detected 2 yield payout rows/i);
 
     expect(accountRequests).toHaveLength(3);
-    const paths = accountRequests.map((request) => request.url.pathname).sort();
-    expect(paths).toEqual(['/v1/exchange/holdings', '/v1/exchange/reporting/account-balance-statement', '/v1/exchange/reporting/account-balance-statement']);
+    expect(accountRequests.map((request) => request.url.pathname)).toEqual([
+      '/v1/exchange/holdings',
+      '/v1/exchange/reporting/account-balance-statement',
+      '/v1/exchange/reporting/account-balance-statement',
+    ]);
+    expect(maxInFlight).toBe(1);
+    const requestNonces = accountRequests.map((request) => Number(request.headers.get('x-nonce')));
+    expect(new Set(requestNonces).size).toBe(3);
+    expect(requestNonces[1]).toBeGreaterThan(requestNonces[0]!);
+    expect(requestNonces[2]).toBeGreaterThan(requestNonces[1]!);
     for (const request of accountRequests) {
       expect(request.method).toBe('GET');
       expect(request.headers.get('x-api-key')).toBe('pk_test_public');
+      expect(request.headers.get('content-type')).toBe('application/json');
       const nonce = request.headers.get('x-nonce');
       expect(nonce).toMatch(/^\d+$/);
-      const path = `${request.url.pathname}${request.url.search}`;
+      // Kinesis GET signatures cover the pathname only; the query string is sent but not signed.
+      const path = request.url.pathname;
       const expected = signKinesisRequest('sk_test_private', { nonce: nonce!, method: 'GET', path });
       expect(request.headers.get('x-signature')).toBe(expected);
+      if (request.url.search) {
+        expect(request.headers.get('x-signature')).not.toBe(
+          signKinesisRequest('sk_test_private', { nonce: nonce!, method: 'GET', path: `${request.url.pathname}${request.url.search}` }),
+        );
+      }
       expect(path).not.toContain('sk_test_private');
       expect(path).not.toContain('pk_test_public');
     }

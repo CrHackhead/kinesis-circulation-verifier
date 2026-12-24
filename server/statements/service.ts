@@ -103,11 +103,13 @@ export async function buildStatementReport(request: unknown, options: StatementS
   let kauRaw: unknown;
   let kagRaw: unknown;
   try {
-    [holdingsRaw, kauRaw, kagRaw] = await Promise.all([
-      fetchHoldings(credentials, callOptions),
-      fetchStatement(credentials, { fromIso, toIso, currencyCode: 'KAU' }, callOptions),
-      fetchStatement(credentials, { fromIso, toIso, currencyCode: 'KAG' }, callOptions),
-    ]);
+    // Signed account calls are deliberately sequential. Kinesis rejects replayed
+    // or out-of-order nonces; issuing the three GETs in parallel with Date.now()
+    // could give them the same millisecond nonce. nextNonce() keeps every nonce
+    // unique, and awaiting each call keeps them arriving in increasing order.
+    holdingsRaw = await fetchHoldings(credentials, callOptions);
+    kauRaw = await fetchStatement(credentials, { fromIso, toIso, currencyCode: 'KAU' }, callOptions);
+    kagRaw = await fetchStatement(credentials, { fromIso, toIso, currencyCode: 'KAG' }, callOptions);
   } catch (error) {
     if (error instanceof KinesisApiError) throw new SignalInputError(error.message, 502);
     throw error;

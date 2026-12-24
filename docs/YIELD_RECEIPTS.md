@@ -27,12 +27,14 @@ Use a **read-only API key pair** from [KMS → Settings → API Keys](https://km
 Request signing follows Kinesis's public API example and community SDKs:
 
 ```text
-message   = nonce + METHOD + pathWithQuery + body      (body empty for these GETs)
+message   = nonce + METHOD + path + body      (path = URL pathname only; query string and body empty for these GETs)
 nonce     = epoch milliseconds string
 x-nonce   = nonce
 x-api-key = public key
 x-signature = uppercase hex HMAC-SHA256(private key, message)
 ```
+
+**Kinesis GET signatures cover the pathname only, not the query string.** The statement date range and currency are sent as URL query parameters but are excluded from the signed message — including them returns HTTP 403. Each signed GET gets a strictly increasing `X-Nonce` (even when requests start in the same millisecond), and the three account requests run sequentially so they arrive in order — Kinesis rejects reused or out-of-order nonces. Every non-DELETE request also sends `Content-Type: application/json`, matching Kinesis's official Python/PHP examples. Retries regenerate both the nonce and signature.
 
 ## Data flow
 

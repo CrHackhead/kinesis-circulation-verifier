@@ -16,6 +16,7 @@ Cleanup, polish and release hygiene after the v0.4 trust-tools work.
 
 ### Fixed
 
+- **Yield Receipts live requests** — Kinesis GET signatures cover the pathname only; the statement date-range/currency query string is sent on the URL but no longer included in the signed message (the cause of HTTP 403 on the statement calls). The three account GETs also now run sequentially with strictly increasing `X-Nonce` values and send `Content-Type: application/json`, matching the official examples. A live re-test with a working read-only key remains the final verification step.
 - The server exits immediately on startup errors such as `EADDRINUSE`, and starts indexer/webhook/watchdog loops only after it is listening. Shutdown aborts loops, closes connections and closes the database.
 - The reported service version now matches `package.json` (`0.4.1`) instead of staying pinned at `0.1.0`; a test keeps them aligned.
 
